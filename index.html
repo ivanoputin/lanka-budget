@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* One phone column: maroon band with money + chart, working cards below */
+/* One phone column: maroon band with money (+ chart on the forecast tab), cards per tab, tab bar at the bottom */
 :root{color-scheme:light;
 --bg:#ffffff;--ink:#1d1216;--mut:#6c5860;--line:#ecdfe3;--soft:#fbf5f6;
 --band:#7a1431;--bink:#fff4e8;--acc:#d86f00;--gold:#ffc233;--ok:#0d7a5b;--bad:#c3261c;
@@ -27,28 +27,25 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:var(--band)}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f2);overflow-x:clip;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 40px);min-height:100vh}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f2);overflow-x:clip;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 96px);min-height:100vh}
 .wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 h1,h2{font-family:var(--f1);font-weight:700;line-height:1.1;margin:0}
 h2{font-size:18px}
+h3{font-size:14px;margin:4px 0 0}
 .num{font-variant-numeric:tabular-nums}
 
-header{background:var(--band);color:var(--bink);padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:20px}
+header{background:var(--band);color:var(--bink);padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:18px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .top h1{font-size:15px;font-weight:500}
 .top h1 span{opacity:.7;font-family:var(--f2);font-weight:600}
-.gear{background:rgba(255,255,255,.13);border:0;border-radius:999px;min-height:40px;padding:0 14px;color:var(--bink);font-weight:700;font-size:14px}
-.net{font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:#ffd2cc;color:#7a120a;margin-left:6px;vertical-align:2px}
-.cursw{display:inline-grid;grid-auto-flow:column;gap:2px;background:rgba(0,0,0,.22);border-radius:999px;padding:3px;margin-top:14px}
+.net{font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:#ffd2cc;color:#7a120a}
+.cursw{display:inline-grid;grid-auto-flow:column;gap:2px;background:rgba(0,0,0,.22);border-radius:999px;padding:3px;margin-top:12px}
 .cursw button{border:0;background:transparent;color:var(--bink);opacity:.75;font-weight:800;font-size:14px;min-width:48px;min-height:36px;border-radius:999px;padding:0 10px}
 .cursw button[aria-pressed=true]{background:var(--gold);color:#3a0716;opacity:1}
-.big{font-family:var(--f1);font-size:clamp(34px,10vw,50px);font-weight:700;line-height:1.05;margin:10px 0 4px;font-variant-numeric:tabular-nums}
-.danger{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
-.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
-.btn.ghost-bad{color:var(--bad)}
+.big{font-family:var(--f1);font-size:clamp(32px,9.5vw,48px);font-weight:700;line-height:1.05;margin:10px 0 4px;font-variant-numeric:tabular-nums}
 .lead{font-size:15px;opacity:.92;margin:0}
 .lead b{color:var(--gold)}
 .meters{display:grid;gap:8px;margin:16px 0 6px}
@@ -56,7 +53,7 @@ header{background:var(--band);color:var(--bink);padding-top:calc(env(safe-area-i
 .meter i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}
 .meter i b{display:block;height:100%;background:var(--gold);border-radius:4px}
 .meter.over i b{background:#ff8a7a}
-#chart{display:block;width:100%;height:200px;margin-top:10px}
+#chart{display:block;width:100%;height:190px;margin-top:10px}
 #chart .bud{stroke:rgba(255,244,232,.55);stroke-dasharray:2 4;stroke-width:1.5}
 #chart .lab{fill:rgba(255,244,232,.78);font:600 11px var(--f2)}
 #chart .act{fill:none;stroke:var(--gold);stroke-width:2.5;stroke-linejoin:round}
@@ -70,11 +67,29 @@ header{background:var(--band);color:var(--bink);padding-top:calc(env(safe-area-i
 .pill{border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px}
 .pill.ok{background:#bff0dc;color:#0b4a37}
 .pill.bad{background:#ffd2cc;color:#7a120a}
+body:not([data-tab=plan]) #heroExtra{display:none}
 
-main{display:grid;gap:22px;padding-top:20px}
-.card{border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px;background:var(--bg)}
-.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.act{position:relative;display:grid;justify-items:center;gap:6px;border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:12px 2px 10px;font-weight:800;font-size:13px;cursor:pointer;min-height:84px;align-content:center}
+main{display:grid;gap:20px;padding-top:20px}
+main>[data-tab]{display:none}
+body[data-tab=plan] main>[data-tab=plan],body[data-tab=spend] main>[data-tab=spend],body[data-tab=xch] main>[data-tab=xch],body[data-tab=set] main>[data-tab=set]{display:grid}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px;gap:12px;background:var(--bg)}
+.plain{gap:4px}
+
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 4px) max(8px,env(safe-area-inset-left,0px))}
+.tabs button{border:0;background:transparent;display:grid;justify-items:center;gap:2px;padding:6px 2px;min-height:54px;font-size:12px;font-weight:800;color:var(--mut);border-radius:12px}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current=page]{color:var(--band)}
+@media (prefers-color-scheme:dark){.tabs button[aria-current=page]{color:var(--gold)}}
+
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--soft);border-radius:14px;padding:12px;display:grid;gap:2px}
+.tile span{font-size:13px;color:var(--mut);font-weight:700}
+.tile b{font-family:var(--f1);font-size:clamp(18px,5vw,22px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.tile small{font-size:13px;color:var(--mut)}
+.tile.good small{color:var(--ok)}.tile.warn small{color:var(--bad)}
+
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.act{position:relative;display:grid;justify-items:center;gap:6px;border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:12px 2px 10px;font-weight:800;font-size:14px;cursor:pointer;min-height:84px;align-content:center}
 .act svg{width:28px;height:28px;stroke:var(--band);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (prefers-color-scheme:dark){.act svg{stroke:var(--gold)}}
 .act input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
@@ -90,6 +105,8 @@ textarea{resize:vertical;line-height:1.45}
 .btn{border:1px solid var(--line);background:var(--bg);border-radius:12px;min-height:44px;padding:0 16px;font-weight:700}
 .primary{background:var(--band);border-color:var(--band);color:var(--bink)}
 .accent{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.ghost-bad{color:var(--bad)}
 .btn:disabled{opacity:.5;cursor:default}
 .grow{flex:1}
 .hint{font-size:13px;color:var(--mut);margin:0}
@@ -100,17 +117,21 @@ textarea{resize:vertical;line-height:1.45}
 .queue b{font-size:14px}
 .qi{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:14px}
 .qi small{display:block;color:var(--bad)}
+.note{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin:0}
 
 .drafts{display:grid;gap:10px}
 .draft{border:1px solid var(--line);background:var(--soft);border-radius:14px;padding:10px;display:grid;gap:8px}
 .r1{display:grid;grid-template-columns:minmax(0,1fr) 6.2em 44px;gap:8px}
 .r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-.x{border:0;background:transparent;font-size:24px;line-height:1;color:var(--mut);min-height:44px;border-radius:10px}
+.x{border:0;background:transparent;font-size:24px;line-height:1;color:var(--mut);min-height:44px;min-width:40px;border-radius:10px}
 .dhead{font-weight:800;font-size:14px}
 .xd{border-color:#c9a88f}
-.fl{display:grid;grid-template-columns:5.6em minmax(0,1fr);align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--mut)}
-.fl input{color:var(--ink);font-weight:400}
-#xSum{margin:0;font-size:15px}
+
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.set label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mut)}
+.set .wide{grid-column:1/-1}
+.set h3{grid-column:1/-1}
+.set label input,.set label select{color:var(--ink);font-weight:400}
 
 .cats{display:grid;gap:10px}
 .cat{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
@@ -128,88 +149,86 @@ textarea{resize:vertical;line-height:1.45}
 .it .what small{color:var(--mut);font-size:13px}
 .it .amt{text-align:right;font-weight:800;line-height:1.25}
 .it .amt small{display:block;font-weight:600;color:var(--mut);font-size:12px}
+.it .amt.neg{color:var(--bad)}
 .it .x{font-size:20px;min-height:40px}
-.confirm{grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:flex-end;font-size:14px}
+.confirm{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;font-size:14px}
+.edit{grid-column:1/-1;display:grid;gap:8px;background:var(--soft);border-radius:12px;padding:10px}
 .empty{color:var(--mut);margin:0;padding:12px 0}
 
-#ai{white-space:pre-wrap;margin:0;font-size:15px;line-height:1.55}
-.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.set label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mut)}
-.set .wide{grid-column:1/-1}
-.set h3{grid-column:1/-1;margin:6px 0 0;font-size:14px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;font-weight:700;font-size:14px;max-width:calc(100% - 32px);z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.xform{display:grid;gap:10px}
+.xrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px}
+.xrow label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mut)}
+.xrow label input,.xrow label select{color:var(--ink);font-weight:400}
+.rate{font-weight:800;font-size:15px;margin:0}
+
+.cedit{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center}
+.swatch{width:44px;height:44px;border-radius:12px;border:0}
+.addline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.acts3{display:grid;grid-template-columns:minmax(0,1fr) 6.2em minmax(0,.8fr);gap:8px}
+.plan li{margin:2px 0}
+#ai,#cmdReply{white-space:pre-wrap;margin:0;font-size:15px;line-height:1.55}
+.danger{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 76px);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;font-weight:700;font-size:14px;max-width:calc(100% - 32px);z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .toast button{background:transparent;border:0;color:var(--acc);font-weight:800;min-height:40px;padding:0 10px}
-.note{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin:0}
 .file{position:relative;overflow:hidden;display:inline-flex;align-items:center}
 .file input{position:absolute;inset:0;opacity:0}
 @media (prefers-reduced-motion:no-preference){.meter i b,.cat i b{transition:width .4s ease}}
 </style>
 </head>
-<body>
+<body data-tab="plan">
 <header>
  <div class="wrap">
-  <div class="top">
-   <h1>Шри-Ланка <span id="dates"></span><span class="net" id="net" hidden>офлайн</span></h1>
-   <button class="gear" id="openSet" aria-expanded="false" aria-controls="setCard">Настройки</button>
-  </div>
+  <div class="top"><h1>Шри-Ланка <span id="dates"></span></h1><span class="net" id="net" hidden>офлайн</span></div>
   <div class="cursw" id="curSw" role="group" aria-label="Показывать суммы в валюте">
    <button data-v="RUB" aria-pressed="false" aria-label="Рубли">₽</button><button data-v="LKR" aria-pressed="false" aria-label="Рупии">Rs</button><button data-v="USD" aria-pressed="false" aria-label="Доллары">$</button><button data-v="AED" aria-pressed="false" aria-label="Дирхамы">AED</button>
   </div>
   <p class="big num" id="big">…</p>
   <p class="lead" id="lead"></p>
-  <div class="meters">
-   <div class="meter" id="mMoney"><span>Деньги</span><i><b style="width:0"></b></i><span class="num">0%</span></div>
-   <div class="meter" id="mDays"><span>Дни</span><i><b style="width:0"></b></i><span class="num">0</span></div>
+  <div id="heroExtra">
+   <div class="meters">
+    <div class="meter" id="mMoney"><span>Деньги</span><i><b style="width:0"></b></i><span class="num">0%</span></div>
+    <div class="meter" id="mDays"><span>Дни</span><i><b style="width:0"></b></i><span class="num">0</span></div>
+   </div>
+   <svg id="chart" role="img" aria-label="Накопленные траты по дням, прогноз и бюджет"></svg>
+   <div class="verdict" id="verdict"></div>
   </div>
-  <svg id="chart" role="img" aria-label="Накопленные траты по дням, прогноз и бюджет"></svg>
-  <div class="verdict" id="verdict"></div>
  </div>
 </header>
 
 <div class="wrap">
 <main>
- <section class="card" id="setCard" hidden>
-  <h2>Настройки</h2>
-  <p class="note" id="welcome" hidden>Укажите даты, бюджет и ключ OpenAI. Без ключа работает всё, кроме разбора голоса, фото и советов GPT.</p>
+ <!-- ===== Прогноз ===== -->
+ <section class="card" data-tab="plan" aria-labelledby="planH">
+  <h2 id="planH">Поездка</h2>
   <div class="set">
-   <h3>Поездка</h3>
-   <label>Начало<input type="date" id="sStart"></label>
-   <label>Конец<input type="date" id="sEnd"></label>
-   <label>Бюджет<input id="sBudget" inputmode="decimal"></label>
-   <label>Валюта бюджета<select id="sBase"><option>RUB</option><option>LKR</option><option>USD</option><option>AED</option><option>EUR</option></select></label>
-   <label>Человек<input id="sPeople" inputmode="numeric"></label>
-   <label>1 USD = LKR<input id="sLKR" inputmode="decimal"></label>
-   <label>1 USD = RUB<input id="sRUB" inputmode="decimal"></label>
-   <label>1 USD = AED<input id="sAED" inputmode="decimal"></label>
-   <label>1 EUR = USD<input id="sEUR" inputmode="decimal"></label>
-   <h3>OpenAI</h3>
-   <label class="wide">Ключ API<input type="password" id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-…"></label>
-   <label>Модель GPT<input id="sModel" autocapitalize="off" spellcheck="false"></label>
-   <label>Модель голоса<input id="sStt" autocapitalize="off" spellcheck="false"></label>
+   <label>Бюджет<input id="pBudget" inputmode="decimal"></label>
+   <label>Валюта бюджета<select id="pBase"></select></label>
+   <label>Человек<input id="pPeople" inputmode="numeric"></label>
+   <label>Дней<input id="pDays" inputmode="numeric"></label>
+   <label>Начало<input type="date" id="pStart"></label>
+   <label>Конец<input type="date" id="pEnd"></label>
   </div>
-  <p class="hint" id="rateHint"></p>
-  <p class="hint">Ключ хранится только в этом телефоне и уходит только на api.openai.com. Поставьте лимит расходов в кабинете OpenAI.</p>
-  <div class="row"><button class="btn primary" id="saveSet">Сохранить</button><button class="btn" id="testKey">Проверить ключ</button><button class="btn" id="closeSet">Закрыть</button></div>
-  <p class="msg" id="setMsg" aria-live="polite"></p>
-  <div class="danger">
-   <button class="btn ghost-bad" id="resetBtn">Обнулить траты</button>
-   <div id="resetAsk" hidden style="display:grid;gap:8px">
-    <p class="note" id="resetQ"></p>
-    <div class="row"><button class="btn bad" id="resetYes">Обнулить</button><button class="btn" id="resetBackup">Сначала копию</button><button class="btn" id="resetNo">Отмена</button></div>
-   </div>
-  </div>
+  <p class="msg" id="pMsg" aria-live="polite"></p>
+  <div class="tiles" id="tiles"></div>
  </section>
 
- <section class="card" aria-labelledby="addH">
+ <section class="card" data-tab="plan" aria-labelledby="aiH">
+  <h2 id="aiH">Прогноз от GPT</h2>
+  <textarea id="plans" rows="2" placeholder="Что впереди: сафари в Яле, поезд Канди — Элла, 4 ночи в Мириссе, жильё средним классом"></textarea>
+  <button class="btn primary" id="askAi">Спросить прогноз</button>
+  <p id="ai" class="hint">До поездки GPT оценит, хватит ли бюджета на ваш маршрут и сколько закладывать на день. В поездке посмотрит на реальные траты и скажет, во сколько всё обойдётся и где сэкономить. Нужен интернет.</p>
+ </section>
+
+ <!-- ===== Траты ===== -->
+ <section class="card" data-tab="spend" aria-labelledby="addH">
   <h2 id="addH">Добавить трату</h2>
   <div class="acts">
    <button class="act" id="rec"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="recL">Голос</span></button>
    <label class="act" for="photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Чек</span><input type="file" id="photo" accept="image/*"></label>
-   <button class="act" id="xch"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg><span>Обмен</span></button>
    <button class="act" id="hand"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Вручную</span></button>
   </div>
   <div class="recbar" id="recBar" hidden><span class="rd"></span><span class="num" id="recT">0:00</span><span class="grow">Говорите: «тук-тук 2500, обед 3800»</span><button class="btn accent" id="recDone">Готово</button><button class="btn" id="recCancel">Отмена</button></div>
-  <textarea id="say" rows="2" placeholder="Или напишите: тук-тук до Галле 2500, обед на двоих 3800"></textarea>
+  <textarea id="say" rows="2" placeholder="Или напишите: тук-тук до Галле 2500, обед на двоих 3800 долларами"></textarea>
   <button class="btn" id="parse">Разобрать текст</button>
   <div class="queue" id="queue" hidden></div>
   <p class="heard" id="heard" hidden></p>
@@ -218,37 +237,111 @@ textarea{resize:vertical;line-height:1.45}
   <div class="row" id="draftBar" hidden><button class="btn accent grow" id="saveDrafts">Сохранить</button><button class="btn" id="addRow">Ещё строка</button><button class="btn" id="cancelDrafts">Отмена</button></div>
  </section>
 
- <section class="card" aria-labelledby="aiH">
-  <h2 id="aiH">Совет от GPT</h2>
-  <textarea id="plans" rows="2" placeholder="Что впереди: сафари в Яле, поезд Канди — Элла, 4 ночи в Мириссе"></textarea>
-  <button class="btn primary" id="askAi">Спросить прогноз</button>
-  <p id="ai" class="hint">GPT посмотрит траты по дням и категориям, учтёт планы и местные цены и скажет, во сколько обойдётся поездка и где сэкономить. Нужен интернет.</p>
- </section>
-
- <section class="card" aria-labelledby="catH">
+ <section class="card" data-tab="spend" aria-labelledby="catH">
   <h2 id="catH">По категориям</h2>
   <div class="cats" id="cats"></div>
  </section>
 
- <section class="card" aria-labelledby="xH">
-  <h2 id="xH">Обмены и наличные</h2>
-  <p id="xSum"></p>
-  <div id="xList"></div>
- </section>
-
- <section aria-labelledby="listH" style="display:grid;gap:4px">
+ <section class="plain" data-tab="spend" aria-labelledby="listH">
   <h2 id="listH">Все траты</h2>
   <div id="list"></div>
  </section>
 
- <section class="card" aria-labelledby="dataH">
+ <!-- ===== Обмен ===== -->
+ <section class="card" data-tab="xch" aria-labelledby="xH">
+  <h2 id="xH">Новый обмен</h2>
+  <div class="xform">
+   <div class="xrow"><label>Отдал<input id="xFrom" inputmode="decimal" placeholder="200"></label><label>Со счёта<select id="xFromAcc"></select></label></div>
+   <div class="xrow"><label>Получил<input id="xTo" inputmode="decimal" placeholder="59000"></label><label>На счёт<select id="xToAcc"></select></label></div>
+   <div class="xrow"><label>Комиссия<input id="xFee" inputmode="decimal" placeholder="0"></label><label>Списана со счёта<select id="xFeeAcc"></select></label></div>
+   <div class="xrow"><label>Дата<input type="date" id="xDate"></label><label>Где<input id="xNote" placeholder="Банкомат, обменник"></label></div>
+   <p class="rate" id="xRate"></p>
+   <div class="row"><button class="btn accent grow" id="xSave">Сохранить обмен</button><button class="btn" id="xCancel" hidden>Отмена</button></div>
+   <p class="msg" id="xMsg" aria-live="polite"></p>
+   <p class="hint">Комиссия попадает в траты, категория «Комиссии и обмен». Обмен можно записать и голосом на вкладке «Траты»: «поменял 200 долларов на 59 тысяч рупий, комиссия 400».</p>
+  </div>
+ </section>
+
+ <section class="card" data-tab="xch" aria-labelledby="accH">
+  <h2 id="accH">Счета</h2>
+  <p class="hint">С каждого счёта списываются траты, которые вы на нём отметили. Начальный остаток — сколько было на счёте до первой записи.</p>
+  <div id="accList"></div>
+  <p id="accSum" class="msg"></p>
+  <h3>Новый счёт</h3>
+  <div class="acts3"><input id="aName" placeholder="Например, Карта ₽" aria-label="Название счёта"><select id="aCur" aria-label="Валюта счёта"></select><input id="aStart" inputmode="decimal" placeholder="Остаток" aria-label="Начальный остаток"></div>
+  <button class="btn" id="aAdd">Добавить счёт</button>
+  <div class="set"><label class="wide">Счёт по умолчанию для трат<select id="defAcc"></select></label></div>
+  <p class="msg" id="aMsg" aria-live="polite"></p>
+ </section>
+
+ <section class="card" data-tab="xch" aria-labelledby="xlH">
+  <h2 id="xlH">Обмены</h2>
+  <p id="xSum" class="msg"></p>
+  <div id="xList"></div>
+ </section>
+
+ <!-- ===== Настройки ===== -->
+ <section class="card" data-tab="set" aria-labelledby="setH">
+  <h2 id="setH">Курсы и OpenAI</h2>
+  <p class="note" id="welcome" hidden>Вставьте ключ OpenAI, чтобы работали голос, фото чеков и прогнозы GPT. Без ключа работает всё остальное.</p>
+  <div class="set">
+   <label>1 USD = LKR<input id="sLKR" inputmode="decimal"></label>
+   <label>1 USD = RUB<input id="sRUB" inputmode="decimal"></label>
+   <label>1 USD = AED<input id="sAED" inputmode="decimal"></label>
+   <label>1 EUR = USD<input id="sEUR" inputmode="decimal"></label>
+   <p class="hint wide" id="rateHint"></p>
+   <h3>OpenAI</h3>
+   <label class="wide">Ключ API<input type="password" id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-…"></label>
+   <label>Модель GPT<input id="sModel" autocapitalize="off" spellcheck="false"></label>
+   <label>Модель голоса<input id="sStt" autocapitalize="off" spellcheck="false"></label>
+  </div>
+  <p class="hint">Ключ хранится только в этом телефоне и уходит только на api.openai.com. Поставьте лимит расходов в кабинете OpenAI.</p>
+  <div class="row"><button class="btn primary" id="saveSet">Сохранить</button><button class="btn" id="testKey">Проверить ключ</button></div>
+  <p class="msg" id="setMsg" aria-live="polite"></p>
+ </section>
+
+ <section class="card" data-tab="set" aria-labelledby="ceH">
+  <h2 id="ceH">Категории</h2>
+  <p class="hint">Нажмите на цвет, чтобы сменить его. Подсказка помогает GPT относить траты к категории.</p>
+  <div id="catEdit" style="display:grid;gap:10px"></div>
+  <div class="addline"><input id="newCat" placeholder="Новая категория, например Дайвинг" aria-label="Название новой категории"><button class="btn" id="addCat">Добавить</button></div>
+ </section>
+
+ <section class="card" data-tab="set" aria-labelledby="cmdH">
+  <h2 id="cmdH">Изменить через GPT</h2>
+  <p class="hint">Напишите или продиктуйте, что поменять: категории, счета, бюджет, даты, курсы. GPT предложит изменения, вы подтвердите.</p>
+  <textarea id="cmd" rows="3" placeholder="Добавь категорию «Дайвинг», у меня 1500 долларов наличными, бюджет 3000 долларов на двоих"></textarea>
+  <button class="btn primary" id="cmdRun">Предложить изменения</button>
+  <div id="cmdOut" hidden style="display:grid;gap:10px">
+   <p id="cmdReply"></p>
+   <ul class="plan" id="cmdList"></ul>
+   <div class="row"><button class="btn accent" id="cmdApply">Применить</button><button class="btn" id="cmdCopy" hidden>Скопировать просьбу</button><button class="btn" id="cmdCancel">Отмена</button></div>
+  </div>
+  <p class="msg" id="cmdMsg" aria-live="polite"></p>
+ </section>
+
+ <section class="card" data-tab="set" aria-labelledby="dataH">
   <h2 id="dataH">Данные</h2>
-  <p class="hint">Всё хранится только в этом телефоне. Если удалить иконку с экрана, траты пропадут: время от времени сохраняйте копию в Файлы.</p>
+  <p class="hint">Всё хранится только в этом телефоне. Если удалить иконку с экрана, данные пропадут: время от времени сохраняйте копию в Файлы.</p>
   <div class="row"><button class="btn" id="csv">Таблица CSV</button><button class="btn" id="backup">Резервная копия</button><span class="btn file">Восстановить<input type="file" id="restore" accept=".json,application/json"></span></div>
   <p class="msg" id="dataMsg" aria-live="polite"></p>
+  <div class="danger">
+   <button class="btn ghost-bad" id="resetBtn">Обнулить траты</button>
+   <div id="resetAsk" hidden style="display:grid;gap:8px">
+    <p class="note" id="resetQ"></p>
+    <div class="row"><button class="btn bad" id="resetYes">Обнулить</button><button class="btn" id="resetBackup">Сначала копию</button><button class="btn" id="resetNo">Отмена</button></div>
+   </div>
+  </div>
  </section>
 </main>
 </div>
+
+<nav class="tabs" id="tabs" aria-label="Разделы">
+ <button data-t="plan"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Прогноз</button>
+ <button data-t="spend"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Траты</button>
+ <button data-t="xch"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>Обмен</button>
+ <button data-t="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Настройки</button>
+</nav>
 <div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastB" hidden>Вернуть</button></div>
 <script src="app.js"></script>
 </body>
