@@ -67,7 +67,15 @@ header{background:var(--band);color:var(--bink);padding-top:calc(env(safe-area-i
 .pill{border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px}
 .pill.ok{background:#bff0dc;color:#0b4a37}
 .pill.bad{background:#ffd2cc;color:#7a120a}
-body:not([data-tab=plan]) #heroExtra{display:none}
+body:not([data-tab=plan]) #heroExtra,body:not([data-tab=plan]) #curSw,body:not([data-tab=plan]) #big,body:not([data-tab=plan]) #lead{display:none}
+body:not([data-tab=plan]) header{padding-bottom:12px}
+.chips button small{font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap}
+.chips button[aria-pressed=true] small{color:var(--bink);opacity:.75}
+.acchint{display:grid;gap:8px;font-size:13px;color:var(--mut)}
+.startrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px;align-items:center;font-weight:700}
+.startrow label{grid-column:1/-1}
+.startrow input{min-height:40px;padding:8px 10px}
+.startrow .btn{min-height:40px;padding:0 12px}
 
 main{display:grid;gap:20px;padding-top:20px}
 main>[data-tab]{display:none}
@@ -234,7 +242,7 @@ textarea{resize:vertical;line-height:1.45}
  <!-- ===== Траты ===== -->
  <section class="card" data-tab="spend" aria-label="Счета">
   <div class="chips" id="accSw" role="group" aria-label="Счёт"></div>
-  <p class="hint" id="accHint"></p>
+  <div class="acchint" id="accHint"></div>
  </section>
 
  <section class="card" data-tab="spend" aria-labelledby="addH">

@@ -426,30 +426,42 @@ function editX(id) {
 
 /* ---------- account switcher on the spend tab ---------- */
 function renderAccSw() {
-  const b = balances(), s = S.spendAcc;
-  const total = S.accounts.reduce((t, a) => t + cc(b[a.id] || 0, a.cur, 'RUB'), 0);
-  const chip = (id, name, val, neg) => '<button data-sw="' + esc(id) + '" aria-pressed="' + (s === id) + '"><span>' + esc(name) + '</span><b class="' + (neg ? 'neg' : '') + '">' + esc(val) + '</b></button>';
-  $('accSw').innerHTML = chip('all', 'Всего', fmtCur(total, 'RUB'), total < 0) + S.accounts.map(a => chip(a.id, a.name, fmtCur(b[a.id] || 0, a.cur), (b[a.id] || 0) < -0.005)).join('');
-  const a = selAcc(), none = !S.accounts.some(x => x.start) && !X.length;
-  const h = a ? 'Траты в ' + a.cur + ' списываются только с этого счёта. ' + (a.start ? 'В начале было ' + fmtCur(a.start, a.cur) + '.' : 'Начальный остаток не задан.')
-    : 'Все деньги на счетах в рублях по текущим курсам.' + (none ? ' Укажите, сколько денег взяли с собой.' : '');
-  const fix = a ? a.id : none ? (accFor('USD') || S.accounts[0]).id : '';
+  const b = balances(), s = S.spendAcc, st = ST || stats();
+  const rest = cc(S.budget - st.spent, S.base, 'RUB'), budRub = cc(S.budget, S.base, 'RUB');
+  const got = id => X.reduce((t, x) => t + (x.toAcc === id ? x.to : 0), 0);
+  const chip = (id, name, val, sub, neg) => '<button data-sw="' + esc(id) + '" aria-pressed="' + (s === id) + '"><span>' + esc(name) + '</span><b class="' + (neg ? 'neg' : '') + '">' + esc(val) + '</b><small>' + esc(sub || '\u00a0') + '</small></button>';
+  $('accSw').innerHTML = chip('all', 'Бюджет, ₽', fmtCur(rest, 'RUB'), 'из ' + fmtCur(budRub, 'RUB'), rest < 0) +
+    S.accounts.map(a => { const v = b[a.id] || 0, g = got(a.id); return chip(a.id, a.name, fmtCur(v, a.cur), a.start ? 'в начале ' + fmtCur(a.start, a.cur) : g ? 'обменяно ' + fmtCur(g, a.cur) : '', v < -0.005); }).join('');
   requestAnimationFrame(() => {
     const c = $('accSw'), on = c.querySelector('[aria-pressed=true]'); if (!on || !c.clientWidth) return;
     const r = on.getBoundingClientRect(), cr = c.getBoundingClientRect();
     if (r.left < cr.left || r.right > cr.right) c.scrollLeft += r.left - cr.left - (cr.width - r.width) / 2;
   });
-  $('accHint').innerHTML = esc(h) + ' <button class="link" data-accfix="' + esc(fix) + '">' + (a ? 'Изменить остаток' : none ? 'Указать остатки' : 'Счета и обмены') + '</button>';
+  const a = selAcc();
+  if (!a) {
+    const cash = S.accounts.reduce((t, x) => t + cc(b[x.id] || 0, x.cur, 'RUB'), 0), any = S.accounts.some(x => x.start) || X.length;
+    $('accHint').innerHTML = '<span>Сколько осталось от бюджета: бюджет минус все траты и комиссии.' + (any ? ' Денег на счетах сейчас ≈ ' + esc(fmtCur(cash, 'RUB')) + '.' : '') + ' <button class="link" data-goplan="1">Изменить бюджет</button></span>';
+    return;
+  }
+  $('accHint').innerHTML = '<span>Траты в ' + a.cur + ' списываются только с этого счёта' + (X.some(x => x.fromAcc === a.id || x.toAcc === a.id) ? ', обмены его пополняют или уменьшают' : '') + '.</span>' +
+    '<div class="startrow"><label for="swStart">На начало поездки</label><input id="swStart" inputmode="decimal" placeholder="0" value="' + esc(a.start || '') + '"><span>' + esc(SYM[a.cur]) + '</span><button class="btn" data-swsave="' + esc(a.id) + '">Сохранить</button></div>';
+}
+function saveStart(id) {
+  const a = accOf(id), v = num($('swStart').value);
+  if (!a || !(v >= 0)) { toast('Введите сумму числом'); return; }
+  if (v === (+a.start || 0)) return;
+  a.start = v; persist(); render(); toast('«' + a.name + '»: в начале ' + fmtCur(v, a.cur));
 }
 $('accSw').addEventListener('click', e => {
   const b = e.target.closest('[data-sw]'); if (!b || b.dataset.sw === S.spendAcc) return;
   S.spendAcc = b.dataset.sw; askDel = null; persist(); renderAccSw(); renderCats(); renderList();
 });
 $('accHint').addEventListener('click', e => {
-  const b = e.target.closest('[data-accfix]'); if (!b) return;
-  setTab('xch'); accEdit = b.dataset.accfix || null; renderAccounts();
-  setTimeout(() => { $('accH').scrollIntoView({behavior: 'smooth'}); if ($('eaStart')) $('eaStart').focus({preventScroll: true}); }, 30);
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.goplan) setTab('plan');
+  if (b.dataset.swsave) saveStart(b.dataset.swsave);
 });
+$('accHint').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'swStart') { e.preventDefault(); saveStart(S.spendAcc); } });
 
 /* ---------- accounts ---------- */
 let accEdit = null;
