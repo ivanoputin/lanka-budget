@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Бюджет Шри-Ланки</title>
+<meta name="theme-color" content="#7a1431">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ланка">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* One phone column: maroon band with money + chart, working cards below */
+:root{color-scheme:light;
+--bg:#ffffff;--ink:#1d1216;--mut:#6c5860;--line:#ecdfe3;--soft:#fbf5f6;
+--band:#7a1431;--bink:#fff4e8;--acc:#d86f00;--gold:#ffc233;--ok:#0d7a5b;--bad:#c3261c;
+--f1:"Unbounded",system-ui,sans-serif;--f2:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;
+--bg:#140a0e;--ink:#f5edf0;--mut:#b8a0a9;--line:#35232b;--soft:#1f1116;
+--band:#4a0c20;--acc:#ffa53a;--ok:#52d3a6;--bad:#ff7d70}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;background:var(--band)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f2);overflow-x:clip;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 40px);min-height:100vh}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2{font-family:var(--f1);font-weight:700;line-height:1.1;margin:0}
+h2{font-size:18px}
+.num{font-variant-numeric:tabular-nums}
+
+header{background:var(--band);color:var(--bink);padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top h1{font-size:15px;font-weight:500}
+.top h1 span{opacity:.7;font-family:var(--f2);font-weight:600}
+.gear{background:rgba(255,255,255,.13);border:0;border-radius:999px;min-height:40px;padding:0 14px;color:var(--bink);font-weight:700;font-size:14px}
+.net{font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:#ffd2cc;color:#7a120a;margin-left:6px;vertical-align:2px}
+.big{font-family:var(--f1);font-size:clamp(34px,10vw,50px);font-weight:700;line-height:1.05;margin:14px 0 4px;font-variant-numeric:tabular-nums}
+.lead{font-size:15px;opacity:.92;margin:0}
+.lead b{color:var(--gold)}
+.meters{display:grid;gap:8px;margin:16px 0 6px}
+.meter{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px}
+.meter i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}
+.meter i b{display:block;height:100%;background:var(--gold);border-radius:4px}
+.meter.over i b{background:#ff8a7a}
+#chart{display:block;width:100%;height:200px;margin-top:10px}
+#chart .bud{stroke:rgba(255,244,232,.55);stroke-dasharray:2 4;stroke-width:1.5}
+#chart .lab{fill:rgba(255,244,232,.78);font:600 11px var(--f2)}
+#chart .act{fill:none;stroke:var(--gold);stroke-width:2.5;stroke-linejoin:round}
+#chart .area{fill:rgba(255,194,51,.18)}
+#chart .proj{stroke:#ffb37a;stroke-width:2;stroke-dasharray:6 5}
+#chart .plan{stroke:rgba(255,244,232,.35);stroke-width:1.5;stroke-dasharray:3 5}
+#chart .tod{stroke:rgba(255,244,232,.3);stroke-width:1}
+#chart .dot{fill:var(--gold)}
+#chart .pdot{fill:#ffb37a}
+.verdict{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;font-size:14px;margin-top:6px}
+.pill{border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px}
+.pill.ok{background:#bff0dc;color:#0b4a37}
+.pill.bad{background:#ffd2cc;color:#7a120a}
+
+main{display:grid;gap:22px;padding-top:20px}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px;background:var(--bg)}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.act{position:relative;display:grid;justify-items:center;gap:6px;border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:12px 2px 10px;font-weight:800;font-size:13px;cursor:pointer;min-height:84px;align-content:center}
+.act svg{width:28px;height:28px;stroke:var(--band);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-color-scheme:dark){.act svg{stroke:var(--gold)}}
+.act input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.act:focus-within{outline:3px solid var(--acc)}
+.act.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.act.on svg{stroke:#fff}
+.recbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:8px 10px;font-weight:700}
+.recbar .rd{width:12px;height:12px;border-radius:50%;background:var(--bad)}
+@media (prefers-reduced-motion:no-preference){.recbar .rd{animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.3}}}
+textarea,input,select{width:100%;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:11px 12px;min-height:44px}
+textarea{resize:vertical;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:12px;min-height:44px;padding:0 16px;font-weight:700}
+.primary{background:var(--band);border-color:var(--band);color:var(--bink)}
+.accent{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.grow{flex:1}
+.hint{font-size:13px;color:var(--mut);margin:0}
+.msg{font-size:14px;margin:0;color:var(--mut)}
+.msg.err{color:var(--bad)}
+.heard{font-size:14px;margin:0;background:var(--soft);border-radius:10px;padding:8px 10px}
+.queue{display:grid;gap:6px;border:1px dashed var(--acc);border-radius:14px;padding:10px 12px}
+.queue b{font-size:14px}
+.qi{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:14px}
+.qi small{display:block;color:var(--bad)}
+
+.drafts{display:grid;gap:10px}
+.draft{border:1px solid var(--line);background:var(--soft);border-radius:14px;padding:10px;display:grid;gap:8px}
+.r1{display:grid;grid-template-columns:minmax(0,1fr) 6.2em 44px;gap:8px}
+.r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.x{border:0;background:transparent;font-size:24px;line-height:1;color:var(--mut);min-height:44px;border-radius:10px}
+.dhead{font-weight:800;font-size:14px}
+.xd{border-color:#c9a88f}
+.fl{display:grid;grid-template-columns:5.6em minmax(0,1fr);align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--mut)}
+.fl input{color:var(--ink);font-weight:400}
+#xSum{margin:0;font-size:15px}
+
+.cats{display:grid;gap:10px}
+.cat{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.cat i{height:10px;border-radius:5px;background:var(--soft);overflow:hidden;display:block}
+.cat i b{display:block;height:100%;border-radius:5px}
+.cat span:last-child{text-align:right;font-weight:700}
+.cat small{color:var(--mut);font-weight:600}
+
+.day{display:grid;gap:2px}
+.dayh{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mut);font-weight:700;padding:10px 0 4px;border-bottom:1px solid var(--line)}
+.it{display:grid;grid-template-columns:10px minmax(0,1fr) auto 40px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.it .dot{width:10px;height:10px;border-radius:50%}
+.it .what{background:none;border:0;padding:0;text-align:left;display:grid;min-height:40px;align-content:center}
+.it .what b{font-weight:700;overflow-wrap:anywhere}
+.it .what small{color:var(--mut);font-size:13px}
+.it .amt{text-align:right;font-weight:800;line-height:1.25}
+.it .amt small{display:block;font-weight:600;color:var(--mut);font-size:12px}
+.it .x{font-size:20px;min-height:40px}
+.confirm{grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:flex-end;font-size:14px}
+.empty{color:var(--mut);margin:0;padding:12px 0}
+
+#ai{white-space:pre-wrap;margin:0;font-size:15px;line-height:1.55}
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.set label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mut)}
+.set .wide{grid-column:1/-1}
+.set h3{grid-column:1/-1;margin:6px 0 0;font-size:14px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;font-weight:700;font-size:14px;max-width:calc(100% - 32px);z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast button{background:transparent;border:0;color:var(--acc);font-weight:800;min-height:40px;padding:0 10px}
+.note{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin:0}
+.file{position:relative;overflow:hidden;display:inline-flex;align-items:center}
+.file input{position:absolute;inset:0;opacity:0}
+@media (prefers-reduced-motion:no-preference){.meter i b,.cat i b{transition:width .4s ease}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <h1>Шри-Ланка <span id="dates"></span><span class="net" id="net" hidden>офлайн</span></h1>
+   <button class="gear" id="openSet" aria-expanded="false" aria-controls="setCard">Настройки</button>
+  </div>
+  <p class="big num" id="big">…</p>
+  <p class="lead" id="lead"></p>
+  <div class="meters">
+   <div class="meter" id="mMoney"><span>Деньги</span><i><b style="width:0"></b></i><span class="num">0%</span></div>
+   <div class="meter" id="mDays"><span>Дни</span><i><b style="width:0"></b></i><span class="num">0</span></div>
+  </div>
+  <svg id="chart" role="img" aria-label="Накопленные траты по дням, прогноз и бюджет"></svg>
+  <div class="verdict" id="verdict"></div>
+ </div>
+</header>
+
+<div class="wrap">
+<main>
+ <section class="card" id="setCard" hidden>
+  <h2>Настройки</h2>
+  <p class="note" id="welcome" hidden>Укажите даты, бюджет и ключ OpenAI. Без ключа работает всё, кроме разбора голоса, фото и советов GPT.</p>
+  <div class="set">
+   <h3>Поездка</h3>
+   <label>Начало<input type="date" id="sStart"></label>
+   <label>Конец<input type="date" id="sEnd"></label>
+   <label>Бюджет<input id="sBudget" inputmode="decimal"></label>
+   <label>Валюта бюджета<select id="sBase"><option>RUB</option><option>USD</option><option>EUR</option><option>LKR</option></select></label>
+   <label>Человек<input id="sPeople" inputmode="numeric"></label>
+   <label>1 USD = LKR<input id="sLKR" inputmode="decimal"></label>
+   <label>1 USD = RUB<input id="sRUB" inputmode="decimal"></label>
+   <label>1 EUR = USD<input id="sEUR" inputmode="decimal"></label>
+   <h3>OpenAI</h3>
+   <label class="wide">Ключ API<input type="password" id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-…"></label>
+   <label>Модель GPT<input id="sModel" autocapitalize="off" spellcheck="false"></label>
+   <label>Модель голоса<input id="sStt" autocapitalize="off" spellcheck="false"></label>
+  </div>
+  <p class="hint" id="rateHint"></p>
+  <p class="hint">Ключ хранится только в этом телефоне и уходит только на api.openai.com. Поставьте лимит расходов в кабинете OpenAI.</p>
+  <div class="row"><button class="btn primary" id="saveSet">Сохранить</button><button class="btn" id="testKey">Проверить ключ</button><button class="btn" id="closeSet">Закрыть</button></div>
+  <p class="msg" id="setMsg" aria-live="polite"></p>
+ </section>
+
+ <section class="card" aria-labelledby="addH">
+  <h2 id="addH">Добавить трату</h2>
+  <div class="acts">
+   <button class="act" id="rec"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="recL">Голос</span></button>
+   <label class="act" for="photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Чек</span><input type="file" id="photo" accept="image/*"></label>
+   <button class="act" id="xch"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg><span>Обмен</span></button>
+   <button class="act" id="hand"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Вручную</span></button>
+  </div>
+  <div class="recbar" id="recBar" hidden><span class="rd"></span><span class="num" id="recT">0:00</span><span class="grow">Говорите: «тук-тук 2500, обед 3800»</span><button class="btn accent" id="recDone">Готово</button><button class="btn" id="recCancel">Отмена</button></div>
+  <textarea id="say" rows="2" placeholder="Или напишите: тук-тук до Галле 2500, обед на двоих 3800"></textarea>
+  <button class="btn" id="parse">Разобрать текст</button>
+  <div class="queue" id="queue" hidden></div>
+  <p class="heard" id="heard" hidden></p>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div class="drafts" id="drafts"></div>
+  <div class="row" id="draftBar" hidden><button class="btn accent grow" id="saveDrafts">Сохранить</button><button class="btn" id="addRow">Ещё строка</button><button class="btn" id="cancelDrafts">Отмена</button></div>
+ </section>
+
+ <section class="card" aria-labelledby="aiH">
+  <h2 id="aiH">Совет от GPT</h2>
+  <textarea id="plans" rows="2" placeholder="Что впереди: сафари в Яле, поезд Канди — Элла, 4 ночи в Мириссе"></textarea>
+  <button class="btn primary" id="askAi">Спросить прогноз</button>
+  <p id="ai" class="hint">GPT посмотрит траты по дням и категориям, учтёт планы и местные цены и скажет, во сколько обойдётся поездка и где сэкономить. Нужен интернет.</p>
+ </section>
+
+ <section class="card" aria-labelledby="catH">
+  <h2 id="catH">По категориям</h2>
+  <div class="cats" id="cats"></div>
+ </section>
+
+ <section class="card" aria-labelledby="xH">
+  <h2 id="xH">Обмены и наличные</h2>
+  <p id="xSum"></p>
+  <div id="xList"></div>
+ </section>
+
+ <section aria-labelledby="listH" style="display:grid;gap:4px">
+  <h2 id="listH">Все траты</h2>
+  <div id="list"></div>
+ </section>
+
+ <section class="card" aria-labelledby="dataH">
+  <h2 id="dataH">Данные</h2>
+  <p class="hint">Всё хранится только в этом телефоне. Если удалить иконку с экрана, траты пропадут: время от времени сохраняйте копию в Файлы.</p>
+  <div class="row"><button class="btn" id="csv">Таблица CSV</button><button class="btn" id="backup">Резервная копия</button><span class="btn file">Восстановить<input type="file" id="restore" accept=".json,application/json"></span></div>
+  <p class="msg" id="dataMsg" aria-live="polite"></p>
+ </section>
+</main>
+</div>
+<div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastB" hidden>Вернуть</button></div>
+<script src="app.js"></script>
+</body>
+</html>
