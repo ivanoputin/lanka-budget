@@ -150,6 +150,18 @@ textarea{resize:vertical;line-height:1.45}
 .it .amt{text-align:right;font-weight:800;line-height:1.25}
 .it .amt small{display:block;font-weight:600;color:var(--mut);font-size:12px}
 .it .amt.neg{color:var(--bad)}
+.it .amt.pos{color:var(--ok)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -4px;padding:2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;display:grid;text-align:left;border:1px solid var(--line);background:var(--soft);border-radius:14px;padding:8px 12px;min-height:58px;min-width:7.5em}
+.chips button span{font-size:13px;font-weight:700;color:var(--mut)}
+.chips button b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chips button b.neg{color:var(--bad)}
+.chips button[aria-pressed=true]{background:var(--band);border-color:var(--band);color:var(--bink)}
+.chips button[aria-pressed=true] span{color:var(--bink);opacity:.8}
+.chips button[aria-pressed=true] b.neg{color:#ffb3a8}
+.link{border:0;background:none;padding:0;color:var(--acc);font-weight:800;font-size:13px;text-decoration:underline;cursor:pointer}
+.r1a{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) 44px}
 .it .x{font-size:20px;min-height:40px}
 .confirm{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;font-size:14px}
 .edit{grid-column:1/-1;display:grid;gap:8px;background:var(--soft);border-radius:12px;padding:10px}
@@ -220,6 +232,11 @@ textarea{resize:vertical;line-height:1.45}
  </section>
 
  <!-- ===== Траты ===== -->
+ <section class="card" data-tab="spend" aria-label="Счета">
+  <div class="chips" id="accSw" role="group" aria-label="Счёт"></div>
+  <p class="hint" id="accHint"></p>
+ </section>
+
  <section class="card" data-tab="spend" aria-labelledby="addH">
   <h2 id="addH">Добавить трату</h2>
   <div class="acts">

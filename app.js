@@ -44,7 +44,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; };
 
 /* ---------- state ---------- */
-const DEF = () => { const t = today(); return {start: t, end: addDays(t, 13), budget: 250000, base: 'RUB', people: 2, usdLKR: 300, usdRUB: 80, usdAED: 3.6725, eurUSD: 1.16, view: 'RUB', plans: '',
+const DEF = () => { const t = today(); return {start: t, end: addDays(t, 13), budget: 250000, base: 'RUB', people: 2, usdLKR: 300, usdRUB: 80, usdAED: 3.6725, eurUSD: 1.16, view: 'RUB', spendAcc: 'all', plans: '',
   provider: 'gemini', gKey: '', gModel: 'gemini-flash-latest', apiKey: '', model: 'gpt-5-mini', stt: 'gpt-4o-mini-transcribe', saved: false, cats: DEF_CATS.map(c => ({...c})), accounts: DEF_ACCS.map(a => ({...a})), defAcc: 'lkr'}; };
 let S = DEF(), E = [], X = [], D = [], Q = [], ST = null, askDel = null, tab = 'plan';
 
@@ -58,6 +58,10 @@ const hasCat = id => S.cats.some(c => c.id === id);
 const accOf = id => S.accounts.find(a => a.id === id);
 const accFor = cur => S.accounts.find(a => a.cur === cur);
 const accForSpend = cur => accFor(cur) || accOf(S.defAcc) || S.accounts[0];
+const selAcc = () => accOf(S.spendAcc) || null;
+const spendCur = () => (selAcc() || {}).cur || 'LKR';
+/* an expense in a currency is paid only from an account in that currency: the selected one, the default one, the first one, or a new one */
+const accForCur = cur => { const s = selAcc(), d = accOf(S.defAcc); return (s && s.cur === cur ? s : d && d.cur === cur ? d : accFor(cur) || {id: 'new:' + cur}).id; };
 const nextColor = () => PALETTE.find(p => !S.cats.some(c => c.color === p)) || PALETTE[S.cats.length % PALETTE.length];
 function newAccount(cur, name, start) {
   const a = {id: 'a' + uid(), name: name || CUR_NAME[cur] || cur, cur, start: start || 0};
@@ -68,7 +72,8 @@ function migrate() {
   for (const id of PROTECTED) if (!hasCat(id)) S.cats.push({...DEF_CATS.find(c => c.id === id)});
   if (!Array.isArray(S.accounts) || !S.accounts.length) S.accounts = DEF_ACCS.map(a => ({...a}));
   if (!accOf(S.defAcc)) S.defAcc = (accFor('LKR') || S.accounts[0]).id;
-  for (const e of E) { if (!accOf(e.acc)) e.acc = accForSpend(e.cur).id; if (!hasCat(e.cat)) e.cat = 'other'; }
+  if (S.spendAcc !== 'all' && !accOf(S.spendAcc)) S.spendAcc = 'all';
+  for (const e of E) { if (!accOf(e.acc) || accOf(e.acc).cur !== e.cur) e.acc = (accFor(e.cur) || newAccount(e.cur)).id; if (!hasCat(e.cat)) e.cat = 'other'; }
   for (const x of X) {
     if (!accOf(x.fromAcc)) x.fromAcc = (accFor(x.fromCur) || newAccount(x.fromCur)).id;
     if (!accOf(x.toAcc)) x.toAcc = (accFor(x.toCur) || newAccount(x.toCur)).id;
@@ -274,23 +279,44 @@ $('plans').addEventListener('input', () => { S.plans = $('plans').value.slice(0,
 
 /* ---------- categories summary + list ---------- */
 function renderCats() {
-  const st = ST, rows = S.cats.map(c => [c, st.byCat[c.id] || 0]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+  const a = selAcc();
+  let byCat = ST.byCat, total = ST.spent;
+  if (a) {
+    byCat = {}; total = 0;
+    const add = (c, v) => { byCat[c] = (byCat[c] || 0) + v; total += v; };
+    for (const e of E) if (e.acc === a.id) add(catOf(e.cat).id, cc(e.amount, e.cur, a.cur));
+    for (const x of X) if (x.fee > 0 && x.feeAcc === a.id) add('fees', cc(x.fee, x.feeCur, a.cur));
+  }
+  $('catH').textContent = a ? 'По категориям · ' + a.name : 'По категориям';
+  const st = {spent: total}, rows = S.cats.map(c => [c, byCat[c.id] || 0]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
   if (!rows.length) { $('cats').innerHTML = '<p class="empty">Появится после первых трат.</p>'; return; }
   const max = rows[0][1];
-  $('cats').innerHTML = rows.map(([c, v]) => '<div class="cat"><span>' + esc(c.name) + '</span><i><b style="width:' + (v / max * 100) + '%;background:' + esc(c.color) + '"></b></i><span class="num">' + esc(money(v)) + ' <small>' + Math.round(v / st.spent * 100) + '%</small></span></div>').join('');
+  $('cats').innerHTML = rows.map(([c, v]) => '<div class="cat"><span>' + esc(c.name) + '</span><i><b style="width:' + (v / max * 100) + '%;background:' + esc(c.color) + '"></b></i><span class="num">' + esc(a ? fmtCur(v, a.cur) : money(v)) + ' <small>' + Math.round(v / st.spent * 100) + '%</small></span></div>').join('');
 }
 const sorted = () => [...E].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || 0) - (a.at || 0));
 function renderList() {
-  const all = sorted();
-  if (!all.length) { $('list').innerHTML = '<p class="empty">Пока ни одной траты. Нажмите «Голос» и скажите, на что потратили, или сфотографируйте чек.</p>'; return; }
+  const sa = selAcc();
+  $('listH').textContent = sa ? 'Движения по счёту «' + sa.name + '»' : 'Все траты';
+  const rows = (sa ? E.filter(e => e.acc === sa.id) : E).map(e => ({e, date: e.date, at: e.at}));
+  if (sa) for (const x of X) if (x.fromAcc === sa.id || x.toAcc === sa.id || (x.fee > 0 && x.feeAcc === sa.id)) rows.push({x, date: x.date, at: x.at});
+  rows.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || 0) - (a.at || 0));
+  if (!rows.length) { $('list').innerHTML = '<p class="empty">' + (sa ? 'По этому счёту пока ничего нет.' : 'Пока ни одной траты. Нажмите «Голос» и скажите, на что потратили, или сфотографируйте чек.') + '</p>'; return; }
   const groups = new Map();
-  for (const e of all) { const k = e.date || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
-  const many = S.accounts.length > 1;
+  for (const r of rows) { const k = r.date || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+  const many = S.accounts.length > 1 && !sa;
   let h = '';
-  for (const [d, items] of groups) {
-    const sum = items.reduce((a, e) => a + conv(e.amount, e.cur), 0);
-    h += '<div class="day"><div class="dayh"><span>' + esc(okDate(d) ? dayF.format(dOf(d)) : 'без даты') + '</span><span class="num">' + esc(money(sum)) + '</span></div>';
-    for (const e of items) {
+  for (const [d, rs] of groups) {
+    const items = rs.filter(r => r.e).map(r => r.e);
+    const sum = sa ? items.reduce((a, e) => a + e.amount, 0) : items.reduce((a, e) => a + conv(e.amount, e.cur), 0);
+    h += '<div class="day"><div class="dayh"><span>' + esc(okDate(d) ? dayF.format(dOf(d)) : 'без даты') + '</span><span class="num">' + (items.length ? esc(sa ? fmtCur(sum, sa.cur) : money(sum)) : '') + '</span></div>';
+    for (const r of rs) {
+      if (r.x) {
+        const x = r.x, delta = (x.toAcc === sa.id ? x.to : 0) - (x.fromAcc === sa.id ? x.from : 0) - (x.fee > 0 && x.feeAcc === sa.id ? cc(x.fee, x.feeCur, sa.cur) : 0);
+        h += '<div class="it"><span class="dot" style="background:' + esc(catOf('fees').color) + '"></span><button class="what" data-xgo="' + esc(x.id) + '"><b>Обмен ' + esc(moneyOrig(x.from, x.fromCur)) + ' → ' + esc(moneyOrig(x.to, x.toCur)) + '</b><small>' +
+          esc([x.note, x.fee > 0 ? 'комиссия ' + moneyOrig(x.fee, x.feeCur) : ''].filter(Boolean).join(' · ')) + '</small></button><span class="amt num ' + (delta >= 0 ? 'pos' : 'neg') + '">' + (delta >= 0 ? '+' : '−') + esc(fmtCur(Math.abs(delta), sa.cur)) + '</span><span></span></div>';
+        continue;
+      }
+      const e = r.e;
       const c = catOf(e.cat), a = accOf(e.acc), meta = [c.name, many && a ? a.name : '', SRC[e.src]].filter(Boolean).join(' · ');
       h += '<div class="it"><span class="dot" style="background:' + esc(c.color) + '"></span><button class="what" data-edit="' + esc(e.id) + '"><b>' + esc(e.note || c.name) + '</b><small>' + esc(meta) + '</small></button><span class="amt num">' + esc(moneyOrig(e.amount, e.cur)) + (e.cur !== view() ? '<small>≈ ' + esc(money(conv(e.amount, e.cur))) + '</small>' : '') + '</span><button class="x" data-del="' + esc(e.id) + '" aria-label="Удалить">×</button>';
       if (askDel === e.id) h += '<div class="confirm"><span>Удалить эту трату?</span><button class="btn" data-yes="' + esc(e.id) + '">Удалить</button><button class="btn" data-no="1">Нет</button></div>';
@@ -310,6 +336,7 @@ $('list').addEventListener('click', ev => {
     if (i >= 0) { const gone = E[i]; E.splice(i, 1); persist(); render(); toast('Трата удалена', () => { E.push(gone); }); }
     return;
   }
+  if (b.dataset.xgo) { setTab('xch'); editX(b.dataset.xgo); return; }
   if (b.dataset.edit) {
     const e = E.find(x => x.id === b.dataset.edit); if (!e) return;
     D = D.filter(d => !d.id).concat([{...e}]);
@@ -385,13 +412,43 @@ $('xList').addEventListener('click', ev => {
   if (b.dataset.xdel) { askDel = 'x:' + b.dataset.xdel; renderX(); return; }
   if (b.dataset.xno) { askDel = null; renderX(); return; }
   if (b.dataset.xyes) { const gone = X.find(x => x.id === b.dataset.xyes); X = X.filter(x => x.id !== b.dataset.xyes); askDel = null; persist(); render(); toast('Обмен удалён', () => { if (gone) X.push(gone); }); return; }
-  if (b.dataset.xedit) {
-    const x = X.find(y => y.id === b.dataset.xedit); if (!x) return;
+  if (b.dataset.xedit) editX(b.dataset.xedit);
+});
+function editX(id) {
+  {
+    const x = X.find(y => y.id === id); if (!x) return;
     xEdit = x.id; $('xFrom').value = x.from; $('xTo').value = x.to; $('xFee').value = x.fee || ''; $('xDate').value = x.date; $('xNote').value = x.note || '';
     $('xFromAcc').value = x.fromAcc; $('xToAcc').value = x.toAcc; $('xFeeAcc').value = x.feeAcc;
     $('xH').textContent = 'Изменить обмен'; $('xSave').textContent = 'Сохранить изменения'; $('xCancel').hidden = false; xRateText();
-    $('xH').scrollIntoView({behavior: 'smooth'});
+    setTimeout(() => $('xH').scrollIntoView({behavior: 'smooth'}), 30);
   }
+}
+
+/* ---------- account switcher on the spend tab ---------- */
+function renderAccSw() {
+  const b = balances(), s = S.spendAcc;
+  const total = S.accounts.reduce((t, a) => t + cc(b[a.id] || 0, a.cur, 'RUB'), 0);
+  const chip = (id, name, val, neg) => '<button data-sw="' + esc(id) + '" aria-pressed="' + (s === id) + '"><span>' + esc(name) + '</span><b class="' + (neg ? 'neg' : '') + '">' + esc(val) + '</b></button>';
+  $('accSw').innerHTML = chip('all', 'Всего', fmtCur(total, 'RUB'), total < 0) + S.accounts.map(a => chip(a.id, a.name, fmtCur(b[a.id] || 0, a.cur), (b[a.id] || 0) < -0.005)).join('');
+  const a = selAcc(), none = !S.accounts.some(x => x.start) && !X.length;
+  const h = a ? 'Траты в ' + a.cur + ' списываются только с этого счёта. ' + (a.start ? 'В начале было ' + fmtCur(a.start, a.cur) + '.' : 'Начальный остаток не задан.')
+    : 'Все деньги на счетах в рублях по текущим курсам.' + (none ? ' Укажите, сколько денег взяли с собой.' : '');
+  const fix = a ? a.id : none ? (accFor('USD') || S.accounts[0]).id : '';
+  requestAnimationFrame(() => {
+    const c = $('accSw'), on = c.querySelector('[aria-pressed=true]'); if (!on || !c.clientWidth) return;
+    const r = on.getBoundingClientRect(), cr = c.getBoundingClientRect();
+    if (r.left < cr.left || r.right > cr.right) c.scrollLeft += r.left - cr.left - (cr.width - r.width) / 2;
+  });
+  $('accHint').innerHTML = esc(h) + ' <button class="link" data-accfix="' + esc(fix) + '">' + (a ? 'Изменить остаток' : none ? 'Указать остатки' : 'Счета и обмены') + '</button>';
+}
+$('accSw').addEventListener('click', e => {
+  const b = e.target.closest('[data-sw]'); if (!b || b.dataset.sw === S.spendAcc) return;
+  S.spendAcc = b.dataset.sw; askDel = null; persist(); renderAccSw(); renderCats(); renderList();
+});
+$('accHint').addEventListener('click', e => {
+  const b = e.target.closest('[data-accfix]'); if (!b) return;
+  setTab('xch'); accEdit = b.dataset.accfix || null; renderAccounts();
+  setTimeout(() => { $('accH').scrollIntoView({behavior: 'smooth'}); if ($('eaStart')) $('eaStart').focus({preventScroll: true}); }, 30);
 });
 
 /* ---------- accounts ---------- */
@@ -548,9 +605,9 @@ const opts = (list, sel) => list.map(([v, l]) => '<option value="' + esc(v) + '"
 const catSel = (id, v) => '<select id="' + id + '" aria-label="Категория">' + opts(S.cats.map(c => [c.id, c.name]), v) + '</select>';
 const accSel = (id, v, label) => '<select id="' + id + '" aria-label="' + label + '">' + accOpts(v, true) + '</select>';
 const eDraft = (d, i) => '<div class="draft">' + (d.id ? '<span class="dhead">Изменить трату</span>' : '') +
-  '<div class="r1"><input id="d' + i + '-amount" inputmode="decimal" placeholder="Сумма" aria-label="Сумма" value="' + esc(d.amount) + '"><select id="d' + i + '-cur" aria-label="Валюта">' + curOpts(d.cur) + '</select><button class="x" data-rm="' + i + '" aria-label="Убрать строку">×</button></div>' +
-  '<div class="r2">' + catSel('d' + i + '-cat', d.cat) + accSel('d' + i + '-acc', d.acc, 'С какого счёта') + '</div>' +
-  '<div class="r2"><input id="d' + i + '-note" placeholder="Что это" aria-label="Описание" value="' + esc(d.note) + '"><input type="date" id="d' + i + '-date" aria-label="Дата" value="' + esc(d.date) + '"></div></div>';
+  '<div class="r1 r1a"><input id="d' + i + '-amount" inputmode="decimal" placeholder="Сумма" aria-label="Сумма" value="' + esc(d.amount) + '">' + accSel('d' + i + '-acc', d.acc, 'Счёт и валюта') + '<button class="x" data-rm="' + i + '" aria-label="Убрать строку">×</button></div>' +
+  '<div class="r2">' + catSel('d' + i + '-cat', d.cat) + '<input type="date" id="d' + i + '-date" aria-label="Дата" value="' + esc(d.date) + '"></div>' +
+  '<input id="d' + i + '-note" placeholder="Что это" aria-label="Описание" value="' + esc(d.note) + '"></div>';
 const xDraft = (d, i) => '<div class="draft xd"><span class="dhead">' + (d.id ? 'Изменить обмен' : 'Обмен валюты') + '</span>' +
   '<div class="xrow"><label>Отдал<input id="d' + i + '-from" inputmode="decimal" value="' + esc(d.from) + '"></label><label>Со счёта' + accSel('d' + i + '-fromAcc', d.fromAcc, 'Со счёта') + '</label></div>' +
   '<div class="xrow"><label>Получил<input id="d' + i + '-to" inputmode="decimal" value="' + esc(d.to) + '"></label><label>На счёт' + accSel('d' + i + '-toAcc', d.toAcc, 'На счёт') + '</label></div>' +
@@ -569,14 +626,14 @@ function onDraft(e) {
   const m = e.target.id.match(/^d(\d+)-(\w+)$/);
   if (!m || !D[m[1]]) return;
   const d = D[m[1]], f = m[2], v = e.target.value;
-  if (f === 'acc' && e.type === 'change') { const was = accOf(d.acc), now = accOf(v); if (now && (!was || d.cur === was.cur)) { d.cur = now.cur; const s = $('d' + m[1] + '-cur'); if (s) s.value = now.cur; } }
+  if (f === 'acc') d.cur = accOf(v) ? accOf(v).cur : String(v).startsWith('new:') ? v.slice(4) : d.cur;
   d[f] = v;
   clearTimeout(draftSave); draftSave = setTimeout(persist, 400);
 }
 $('drafts').addEventListener('input', onDraft);
 $('drafts').addEventListener('change', onDraft);
 $('drafts').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; D.splice(+b.dataset.rm, 1); persist(); renderDrafts(); });
-const blank = src => { const a = accOf(S.defAcc) || S.accounts[0]; return {amount: '', cur: a.cur, acc: a.id, cat: 'food', note: '', date: today(), src}; };
+const blank = src => { const a = selAcc() || accOf(S.defAcc) || S.accounts[0]; return {amount: '', cur: a.cur, acc: a.id, cat: 'food', note: '', date: today(), src}; };
 function addBlank() { D.push(blank('hand')); persist(); renderDrafts(); $('d' + (D.length - 1) + '-amount').focus(); }
 $('hand').onclick = addBlank;
 $('addRow').onclick = addBlank;
@@ -587,23 +644,24 @@ $('saveDrafts').onclick = () => {
     if (d.type === 'x') { const p = xProblem(d); if (p) { say('Обмен в строке ' + (i + 1) + ': ' + p, true); return; } }
     else if (!(num(d.amount) > 0)) { say('Укажите сумму в строке ' + (i + 1) + '.', true); $('d' + i + '-amount').focus(); return; }
   }
-  let edited = 0; const made = {};
+  let edited = 0; const made = {}, touched = new Set();
   for (const d of D) {
-    if (d.type === 'x') { if (putX(xRecord(d, made))) edited++; continue; }
-    const acc = resolveAcc(d.acc, made);
-    const rec = {id: d.id || uid(), amount: num(d.amount), cur: CURS.includes(d.cur) ? d.cur : accOf(acc).cur, acc, cat: hasCat(d.cat) ? d.cat : 'other', note: String(d.note || '').trim().slice(0, 80), date: okDate(d.date) ? d.date : today(), at: d.at || Date.now(), src: d.src || 'hand'};
+    if (d.type === 'x') { const xr = xRecord(d, made); if (putX(xr)) edited++; touched.add(xr.fromAcc); touched.add(xr.feeAcc); continue; }
+    const acc = resolveAcc(d.acc, made); touched.add(acc);
+    const rec = {id: d.id || uid(), amount: num(d.amount), cur: accOf(acc).cur, acc, cat: hasCat(d.cat) ? d.cat : 'other', note: String(d.note || '').trim().slice(0, 80), date: okDate(d.date) ? d.date : today(), at: d.at || Date.now(), src: d.src || 'hand'};
     const i = E.findIndex(e => e.id === rec.id);
     if (i >= 0) { E[i] = rec; edited++; } else E.push(rec);
   }
   const n = D.length;
   D = []; $('say').value = ''; persist(); renderDrafts(); render(); say('');
-  toast(edited && n === 1 ? 'Изменено' : n === 1 ? 'Сохранено' : 'Сохранено записей: ' + n);
+  const bal = balances(), neg = [...touched].map(accOf).find(a => a && bal[a.id] < -0.005);
+  toast((edited && n === 1 ? 'Изменено' : n === 1 ? 'Сохранено' : 'Сохранено записей: ' + n) + (neg ? '. На счёте «' + neg.name + '» минус ' + fmtCur(-bal[neg.id], neg.cur) + ': запишите обмен или поправьте остаток' : ''));
 };
 function say(t, err) { $('msg').textContent = t; $('msg').className = 'msg' + (err ? ' err' : ''); }
 const curOf = (v, def) => { const c = String(v || '').toUpperCase(); return CURS.includes(c) ? c : def; };
 function norm(o, src, date) {
-  const a = num(o && o.amount), cur = curOf(o && o.currency, 'LKR');
-  const acc = accOf(o && o.account) ? o.account : accForSpend(cur).id;
+  const a = num(o && o.amount), cur = curOf(o && o.currency, spendCur());
+  const acc = accOf(o && o.account) && accOf(o.account).cur === cur ? o.account : accForCur(cur);
   return {amount: a > 0 ? Math.round(a * 100) / 100 : '', cur, acc, cat: hasCat(o && o.category) ? o.category : 'other',
     note: String(o && o.note || '').slice(0, 80), date: okDate(o && o.date) ? o.date : (date || today()), src};
 }
@@ -645,7 +703,7 @@ function localParse(text, date) {
     const m = p.match(/(\d[\d\s]*(?:[.,]\d+)?)\s*(к|k|тыс\S*|тыщ\S*)?/i); if (!m) return [];
     let a = parseFloat(m[1].replace(/\s/g, '').replace(',', '.')); if (m[2]) a *= 1000;
     const l = p.toLowerCase();
-    const cur = curWord(l) || 'LKR';
+    const cur = curWord(l) || spendCur();
     const cat = (S.cats.find(c => !KW[c.id] && l.includes(c.name.toLowerCase().slice(0, 5))) || S.cats.find(c => KW[c.id] && KW[c.id].test(l)) || catOf('other')).id;
     const note = p.replace(m[0], ' ').replace(/рупи\S*|руб\S*|доллар\S*|бакс\S*|дирх\S*|aed|евро|lkr|rs\b/gi, '').replace(/\s+/g, ' ').trim();
     return [{amount: a, currency: cur, category: cat, note: note.charAt(0).toUpperCase() + note.slice(1), date: /вчера/.test(l) ? addDays(base, -1) : base}];
@@ -696,9 +754,9 @@ async function transcribe(item) {
   catch (e) { if (e.code === 'api' && (e.status === 400 || e.status === 404) && S.stt !== 'whisper-1') return send('whisper-1'); throw e; }
 }
 const rules = date => 'Запись сделана ' + date + ' (день перед ним: ' + addDays(date, -1) + '). Поездка с ' + S.start + ' по ' + S.end + '.\n' +
-  'Валюта по умолчанию LKR (рупии, Rs, රු). «рублей» → RUB, «долларов», «баксов» → USD, «дирхамов» → AED, «евро» → EUR. «тысяча», «тыщ», «к» после числа = ×1000.\n' +
+  'Если валюта не названа — ' + spendCur() + '. «рупий», Rs, රු → LKR, «рублей» → RUB, «долларов», «баксов» → USD, «дирхамов» → AED, «евро» → EUR. «тысяча», «тыщ», «к» после числа = ×1000.\n' +
   'Категории (id — название: что сюда относится):\n' + S.cats.map(c => c.id + ' — ' + c.name + (c.hint ? ': ' + c.hint : '')).join('\n') + '\n' +
-  'Счета (id — название, валюта): ' + S.accounts.map(a => a.id + ' — ' + a.name + ', ' + a.cur).join('; ') + '. Если сказано, чем платили («картой», «долларами», «с рублёвой карты») — укажи account; иначе не указывай.\n' +
+  'Счета (id — название, валюта): ' + S.accounts.map(a => a.id + ' — ' + a.name + ', ' + a.cur).join('; ') + '. Трата списывается только со счёта в её валюте; если таких счетов несколько и понятно, с какого платили, укажи account, иначе не указывай.\n' +
   'Обмен валюты и снятие наличных — не трата: «поменял 200 долларов на 59 тысяч рупий», «снял в банкомате 20000 рупий, списали 5900 рублей», квитанция обменника. Клади их в exchanges: from_amount/from_currency — что отдали или сколько списали с карты, to_amount/to_currency — что получили на руки, fee/fee_currency — отдельная комиссия, если названа (иначе 0). from_account/to_account — id счёта, если понятно.\n' +
   'Ответь только JSON-объектом вида {"expenses": [{"amount": 2500, "currency": "LKR", "category": "transport", "note": "Тук-тук до Галле", "date": "YYYY-MM-DD", "account": "lkr"}], "exchanges": [{"from_amount": 200, "from_currency": "USD", "to_amount": 59000, "to_currency": "LKR", "fee": 0, "fee_currency": "LKR", "note": "Обменник в Коломбо", "date": "YYYY-MM-DD"}]}. note — коротко по-русски, без суммы. Если суммы нет — не выдумывай, пропусти. Пустые списки оставляй пустыми.';
 const pickList = txt => { const j = parseJSON(txt); if (Array.isArray(j)) return {expenses: j, exchanges: []}; return {expenses: Array.isArray(j.expenses) ? j.expenses : [], exchanges: Array.isArray(j.exchanges) ? j.exchanges : []}; };
@@ -1118,7 +1176,7 @@ $('resetYes').onclick = async () => {
 
 /* ---------- render all ---------- */
 function render() {
-  recalcRate(); renderHero(); fillPlan(); renderTiles(); renderCats(); renderList();
+  recalcRate(); renderHero(); fillPlan(); renderTiles(); renderAccSw(); renderCats(); renderList();
   fillXSelects(); renderX(); renderAccounts(); renderCatEdit();
   $('rateHint').textContent = R.lkr ? 'Рупии сейчас считаются по вашим обменам: 1 USD ≈ ' + nf.format(R.lkr) + ' LKR. Курс выше нужен, пока обменов нет.' : 'Как только запишете обмен в рупии, траты в рупиях будут пересчитываться по вашему реальному курсу.';
 }
