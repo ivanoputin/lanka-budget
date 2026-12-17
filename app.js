@@ -45,8 +45,12 @@ const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10; return
 
 /* ---------- state ---------- */
 const DEF = () => { const t = today(); return {start: t, end: addDays(t, 13), budget: 250000, base: 'RUB', people: 2, usdLKR: 300, usdRUB: 80, usdAED: 3.6725, eurUSD: 1.16, view: 'RUB', plans: '',
-  apiKey: '', model: 'gpt-5-mini', stt: 'gpt-4o-mini-transcribe', saved: false, cats: DEF_CATS.map(c => ({...c})), accounts: DEF_ACCS.map(a => ({...a})), defAcc: 'lkr'}; };
+  provider: 'gemini', gKey: '', gModel: 'gemini-flash-latest', apiKey: '', model: 'gpt-5-mini', stt: 'gpt-4o-mini-transcribe', saved: false, cats: DEF_CATS.map(c => ({...c})), accounts: DEF_ACCS.map(a => ({...a})), defAcc: 'lkr'}; };
 let S = DEF(), E = [], X = [], D = [], Q = [], ST = null, askDel = null, tab = 'plan';
+
+const isG = () => S.provider !== 'openai';
+const aiKey = () => isG() ? S.gKey : S.apiKey;
+const aiName = () => isG() ? 'Gemini' : 'GPT';
 
 /* ---------- categories & accounts ---------- */
 const catOf = id => S.cats.find(c => c.id === id) || S.cats.find(c => c.id === 'other') || S.cats[0];
@@ -436,7 +440,7 @@ function renderCatEdit() {
     const n = E.filter(e => e.cat === c.id).length;
     return '<div style="display:grid;gap:6px"><div class="cedit"><button class="swatch" data-color="' + esc(c.id) + '" style="background:' + esc(c.color) + '" aria-label="Сменить цвет"></button><input data-cname="' + esc(c.id) + '" value="' + esc(c.name) + '" aria-label="Название категории">' +
       (PROTECTED.has(c.id) ? '<span></span>' : '<button class="x" data-cdel="' + esc(c.id) + '" aria-label="Удалить категорию">×</button>') + '</div>' +
-      '<input data-chint="' + esc(c.id) + '" value="' + esc(c.hint || '') + '" placeholder="Подсказка для GPT: что сюда относится" aria-label="Подсказка">' +
+      '<input data-chint="' + esc(c.id) + '" value="' + esc(c.hint || '') + '" placeholder="Подсказка для ИИ: что сюда относится" aria-label="Подсказка">' +
       (catDel === c.id ? '<div class="confirm"><span>Удалить «' + esc(c.name) + '»?' + (n ? ' ' + n + ' ' + plural(n, 'трата перейдёт', 'траты перейдут', 'трат перейдут') + ' в «' + esc(catOf('other').name) + '».' : '') + '</span><button class="btn bad" data-cyes="' + esc(c.id) + '">Удалить</button><button class="btn" data-cno="1">Нет</button></div>' : '') + '</div>';
   }).join('');
 }
@@ -497,17 +501,38 @@ $('curSw').addEventListener('click', e => {
 function fillSettings() {
   $('sLKR').value = S.usdLKR; $('sRUB').value = S.usdRUB; $('sAED').value = S.usdAED; $('sEUR').value = S.eurUSD;
   $('sKey').value = S.apiKey; $('sModel').value = S.model; $('sStt').value = S.stt;
+  $('sProv').value = isG() ? 'gemini' : 'openai'; $('sGKey').value = S.gKey; $('sGModel').value = S.gModel;
+  provUI();
 }
+function provUI() {
+  const g = $('sProv').value !== 'openai';
+  for (const el of document.querySelectorAll('.pG')) el.hidden = !g;
+  for (const el of document.querySelectorAll('.pO')) el.hidden = g;
+}
+$('sProv').addEventListener('change', () => { provUI(); setMsg(''); });
 function setMsg(t, err) { $('setMsg').textContent = t; $('setMsg').className = 'msg' + (err ? ' err' : ''); }
 $('saveSet').onclick = () => {
   const n = {usdLKR: num($('sLKR').value), usdRUB: num($('sRUB').value), usdAED: num($('sAED').value), eurUSD: num($('sEUR').value),
+    provider: $('sProv').value === 'openai' ? 'openai' : 'gemini', gKey: $('sGKey').value.trim(), gModel: $('sGModel').value.trim().replace(/^models\//, '') || 'gemini-flash-latest',
     apiKey: $('sKey').value.trim(), model: $('sModel').value.trim() || 'gpt-5-mini', stt: $('sStt').value.trim() || 'gpt-4o-mini-transcribe'};
   if (!(n.usdLKR > 0 && n.usdRUB > 0 && n.usdAED > 0 && n.eurUSD > 0)) { setMsg('Курсы должны быть больше нуля.', true); return; }
   Object.assign(S, n);
-  persist(); render(); setMsg(''); $('welcome').hidden = !!S.apiKey; toast('Настройки сохранены');
+  persist(); render(); setMsg(''); $('welcome').hidden = !!aiKey(); toast('Настройки сохранены');
   processQueue();
 };
 $('testKey').onclick = async () => {
+  if ($('sProv').value !== 'openai') {
+    const key = $('sGKey').value.trim();
+    if (!key) { setMsg('Вставьте ключ Gemini, он начинается с AIza.', true); return; }
+    setMsg('Проверяю…');
+    try {
+      const names = await gemModels(key), want = $('sGModel').value.trim().replace(/^models\//, '') || 'gemini-flash-latest';
+      let note = '';
+      if (!names.includes(want)) { const best = pickFlash(names); if (best) { $('sGModel').value = best; note = ' Модель «' + want + '» недоступна, выбрал ' + best + '.'; } }
+      setMsg('Ключ работает.' + note + ' Не забудьте нажать «Сохранить».');
+    } catch (e) { setMsg(errText(e, true), true); }
+    return;
+  }
   const key = $('sKey').value.trim();
   if (!key) { setMsg('Вставьте ключ, он начинается с sk-.', true); return; }
   setMsg('Проверяю…');
@@ -641,6 +666,7 @@ async function oa(path, init) {
   return r.json();
 }
 async function chat(content, json) {
+  if (isG()) return gemChat(content, json);
   const body = {model: S.model, messages: [{role: 'user', content}]};
   if (json) body.response_format = {type: 'json_object'};
   if (/^(gpt-5|o\d)/.test(S.model)) body.reasoning_effort = 'low';
@@ -687,9 +713,82 @@ async function gptPhoto(item) {
   ], true));
 }
 const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
-const errText = e => e.code === 'auth' ? 'Ключ OpenAI не подходит. Проверьте его в настройках.' :
-  e.code === 'limit' ? 'OpenAI отказал по лимиту' + (/quota|billing/i.test(e.message || '') ? ': на счёте API нет денег.' : '. Попробуйте через минуту.') :
-  e.code === 'offline' ? 'Нет связи с OpenAI.' : 'OpenAI вернул ошибку' + (e.message ? ': ' + e.message : '.');
+const errText = (e, g = isG()) => e.code === 'auth' ? 'Ключ ' + (g ? 'Gemini' : 'OpenAI') + ' не подходит. Проверьте его в настройках.' :
+  e.code === 'region' ? 'Gemini не работает из этой страны. Включите VPN или попробуйте уже на Шри-Ланке.' :
+  e.code === 'limit' ? (g ? 'Gemini: бесплатный лимит на сейчас исчерпан. Подождите минуту; если не помогло, лимит дневной — до завтра.' :
+    'OpenAI отказал по лимиту' + (/quota|billing/i.test(e.message || '') ? ': на счёте API нет денег.' : '. Попробуйте через минуту.')) :
+  e.code === 'offline' ? 'Нет связи с ' + (g ? 'Google' : 'OpenAI') + '.' : (g ? 'Gemini' : 'OpenAI') + ' вернул ошибку' + (e.message ? ': ' + e.message : '.');
+
+/* ---------- Gemini ---------- */
+const GURL = 'https://generativelanguage.googleapis.com/v1beta/';
+async function gem(path, init, key) {
+  let r;
+  try { r = await fetch(GURL + path, {...init, headers: {'x-goog-api-key': key || S.gKey, ...(init.headers || {})}}); }
+  catch (e) { throw {code: 'offline'}; }
+  if (!r.ok) {
+    let m = '';
+    try { const j = await r.json(); m = (j.error && j.error.message) || ''; } catch (e) {}
+    throw {code: /location is not supported|not available in your country/i.test(m) ? 'region' : /api key|api_key|permission/i.test(m) || r.status === 401 || r.status === 403 ? 'auth' : r.status === 429 ? 'limit' : 'api', status: r.status, message: m};
+  }
+  return r.json();
+}
+async function gemModels(key) {
+  const j = await gem('models?pageSize=1000', {method: 'GET'}, key);
+  return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, ''));
+}
+/* newest plain "gemini-X-flash"; else the flash alias; else any flash that is not lite/image/tts/live */
+function pickFlash(names) {
+  const v = n => n.match(/^gemini-(\d+(?:\.\d+)?)-flash$/);
+  const plain = names.filter(v).sort((a, b) => parseFloat(v(b)[1]) - parseFloat(v(a)[1]));
+  return plain[0] || names.find(n => n === 'gemini-flash-latest') || names.find(n => /flash/.test(n) && !/lite|image|tts|live|audio|embed|think/.test(n)) || '';
+}
+const dataPart = url => { const m = String(url).match(/^data:([^;]+);base64,(.*)$/); return m ? {inline_data: {mime_type: m[1], data: m[2]}} : {text: ''}; };
+const toParts = c => typeof c === 'string' ? [{text: c}] : c.map(p => p.type === 'text' ? {text: p.text} : p.type === 'image_url' ? dataPart(p.image_url.url) : p.type === 'inline' ? {inline_data: {mime_type: p.mime, data: p.data}} : null).filter(Boolean);
+async function gemChat(content, json, retried) {
+  const body = {contents: [{role: 'user', parts: toParts(content)}]};
+  if (json) body.generationConfig = {responseMimeType: 'application/json'};
+  let j;
+  try { j = await gem('models/' + encodeURIComponent(S.gModel) + ':generateContent', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); }
+  catch (e) {
+    if (!retried && e.code === 'api' && e.status === 404) {
+      const best = pickFlash(await gemModels());
+      if (best && best !== S.gModel) { S.gModel = best; persist(); $('sGModel').value = best; return gemChat(content, json, true); }
+    }
+    throw e;
+  }
+  const c = j.candidates && j.candidates[0];
+  if (!c || !c.content) throw {code: 'api', message: j.promptFeedback && j.promptFeedback.blockReason ? 'запрос отклонён фильтром' : 'пустой ответ'};
+  return (c.content.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
+}
+/* iPhone records AAC in mp4; Gemini wants wav/mp3/aac/ogg/flac, so decode and send 16 kHz mono WAV */
+async function toWav(blob) {
+  const ab = await blob.arrayBuffer();
+  const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
+  let buf;
+  try { buf = await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); }
+  finally { try { ac.close(); } catch (e) {} }
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  let rate = 16000, off;
+  try { off = new OAC(1, Math.ceil(buf.duration * rate), rate); } catch (e) { rate = 22050; off = new OAC(1, Math.ceil(buf.duration * rate), rate); }
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(0);
+  const out = (await new Promise((res, rej) => { off.oncomplete = e => res(e.renderedBuffer); const p = off.startRendering(); if (p && p.then) p.then(res, rej); })).getChannelData(0);
+  const dv = new DataView(new ArrayBuffer(44 + out.length * 2));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + out.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, out.length * 2, true);
+  for (let i = 0; i < out.length; i++) { const s = Math.max(-1, Math.min(1, out[i])); dv.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Blob([dv], {type: 'audio/wav'});
+}
+async function gemAudio(item) {
+  let mime = 'audio/wav', data;
+  try { data = (await blobToDataURL(await toWav(item.blob))).split(',')[1]; }
+  catch (e) { mime = /webm/.test(item.mime) ? 'audio/webm' : /ogg/.test(item.mime) ? 'audio/ogg' : 'audio/aac'; data = (await blobToDataURL(item.blob)).split(',')[1]; }
+  const txt = await gemChat([
+    {type: 'text', text: 'Это голосовая запись путешественника на Шри-Ланке, говорит по-русски: перечисляет траты или обмен валюты. Сначала точно расшифруй речь и положи расшифровку в поле "text" ответа. Потом разбери её: каждая отдельная покупка — отдельный объект. Если речи нет — верни {"text": "", "expenses": [], "exchanges": []}.\n' + rules(item.date) + '\nВ ответе обязательно поле "text" с расшифровкой.'},
+    {type: 'inline', mime, data}
+  ], true);
+  return {text: String(parseJSON(txt).text || '').trim(), ...pickList(txt)};
+}
 
 /* ---------- queue ---------- */
 let qBusy = false;
@@ -697,12 +796,12 @@ function renderQueue() {
   const box = $('queue');
   if (!Q.length) { box.hidden = true; return; }
   const online = navigator.onLine;
-  const why = !S.apiKey ? 'Добавьте ключ OpenAI в настройках, и я их разберу.' : !online ? 'Разберу, когда появится интернет.' : qBusy ? 'Разбираю…' : '';
+  const why = !aiKey() ? 'Добавьте ключ ' + (isG() ? 'Gemini' : 'OpenAI') + ' на вкладке «Настройки», и я их разберу.' : !online ? 'Разберу, когда появится интернет.' : qBusy ? 'Разбираю…' : '';
   box.hidden = false;
   box.innerHTML = '<b>Ждут разбора: ' + Q.length + '</b>' + (why ? '<span class="hint">' + esc(why) + '</span>' : '') +
     Q.map(it => '<div class="qi"><span>' + (it.kind === 'audio' ? 'Голос' : 'Фото') + ' · ' + esc(shortF.format(new Date(it.created))) + ', ' + esc(timeF.format(new Date(it.created))) +
       (it.text ? ' · «' + esc(it.text.slice(0, 60)) + '»' : '') + (it.error ? '<small>' + esc(it.error) + '</small>' : '') + '</span><button class="x" data-qdel="' + esc(it.id) + '" aria-label="Удалить запись">×</button></div>').join('') +
-    (S.apiKey && online && !qBusy ? '<button class="btn primary" id="qRun">Разобрать сейчас</button>' : '');
+    (aiKey() && online && !qBusy ? '<button class="btn primary" id="qRun">Разобрать сейчас</button>' : '');
 }
 $('queue').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -716,14 +815,20 @@ async function enqueue(item) {
   processQueue(true);
 }
 async function processQueue(manual) {
-  if (qBusy || !Q.length || !S.apiKey || !navigator.onLine) { renderQueue(); return; }
+  if (qBusy || !Q.length || !aiKey() || !navigator.onLine) { renderQueue(); return; }
   qBusy = true; renderQueue();
   let added = 0, stop = null;
   for (const it of [...Q]) {
     if (it.error && !manual) continue;
     try {
       let list;
-      if (it.kind === 'audio') {
+      if (it.kind === 'audio' && isG()) {
+        say('Слушаю запись…');
+        const r = await gemAudio(it);
+        it.text = r.text; list = r;
+        if (!it.text && !list.expenses.length && !list.exchanges.length) throw {code: 'empty'};
+        if (it.text) { $('heard').textContent = 'Услышал: «' + it.text + '»'; $('heard').hidden = false; }
+      } else if (it.kind === 'audio') {
         if (!it.text) {
           say('Расшифровываю голос…');
           it.text = await transcribe(it);
@@ -739,7 +844,7 @@ async function processQueue(manual) {
       }
       const n = addDrafts(list, it.kind === 'audio' ? 'voice' : 'photo', it.date);
       if (!n) {
-        D.push({...blank(it.kind === 'audio' ? 'voice' : 'photo'), date: it.date, note: it.kind === 'audio' ? it.text.slice(0, 80) : ''}); persist(); renderDrafts();
+        D.push({...blank(it.kind === 'audio' ? 'voice' : 'photo'), date: it.date, note: it.kind === 'audio' ? (it.text || '').slice(0, 80) : ''}); persist(); renderDrafts();
         say(it.kind === 'audio' ? 'Не нашёл сумму в записи, впишите её.' : 'Сумму на фото не нашёл, впишите её.', true);
       }
       added += n;
@@ -823,7 +928,7 @@ $('parse').onclick = async () => {
   const text = $('say').value.trim();
   if (!text) { say('Напишите или продиктуйте в поле, на что потратили.', true); $('say').focus(); return; }
   let list = null, viaGpt = false;
-  if (S.apiKey && navigator.onLine) {
+  if (aiKey() && navigator.onLine) {
     $('parse').disabled = true; say('Разбираю…');
     try { list = await gptText(text, today()); viaGpt = true; } catch (e) { say(errText(e), true); }
     $('parse').disabled = false;
@@ -832,13 +937,13 @@ $('parse').onclick = async () => {
   const n = addDrafts(list, 'text');
   if (!n) { say('Не нашёл сумму. Добавьте число, например «обед 3800».', true); return; }
   $('say').value = '';
-  say((viaGpt ? '' : 'Разобрал без GPT, проверьте категории и счета. ') + 'Проверьте и сохраните.');
+  say((viaGpt ? '' : 'Разобрал без ИИ, проверьте категории и счета. ') + 'Проверьте и сохраните.');
 };
 
 /* ---------- GPT forecast ---------- */
 $('askAi').onclick = async () => {
   const out = $('ai');
-  if (!S.apiKey) { out.textContent = 'Добавьте ключ OpenAI на вкладке «Настройки».'; return; }
+  if (!aiKey()) { out.textContent = 'Добавьте ключ ' + (isG() ? 'Gemini (бесплатно)' : 'OpenAI') + ' на вкладке «Настройки».'; return; }
   if (!navigator.onLine) { out.textContent = 'Нужен интернет. Простой прогноз по среднему — в плитках выше.'; return; }
   const st = stats(), days = [], b = balances();
   for (let k = 0; k < st.total; k++) if (st.byDay[k]) days.push({дата: addDays(S.start, k), сумма: Math.round(st.byDay[k])});
@@ -857,7 +962,7 @@ $('askAi').onclick = async () => {
     'Ответ по-русски, простым текстом без markdown, звёздочек и решёток, до 160 слов, четыре коротких абзаца: 1) прогноз или оценка одной цифрой и разумный диапазон; 2) что сильнее всего двигает сумму; 3) сколько можно тратить в день на всех и на человека, чтобы уложиться; 4) один-два конкретных совета, включая обмен валюты (сколько рупий понадобится, если по счетам видно, что их мало).\n\n' +
     'Данные: ' + JSON.stringify(data) + '\nПланы: ' + ($('plans').value.trim().slice(0, 1500) || 'не указаны');
   $('askAi').disabled = true; out.className = ''; out.textContent = 'Думаю… обычно 10–40 секунд';
-  try { out.textContent = (await chat(prompt, false)).trim() || 'GPT ничего не ответил, попробуйте ещё раз.'; }
+  try { out.textContent = (await chat(prompt, false)).trim() || aiName() + ' ничего не ответил, попробуйте ещё раз.'; }
   catch (e) { out.textContent = errText(e); }
   $('askAi').disabled = false;
 };
@@ -908,7 +1013,7 @@ function cmdMsg(t, err) { $('cmdMsg').textContent = t; $('cmdMsg').className = '
 $('cmdRun').onclick = async () => {
   const text = $('cmd').value.trim();
   if (!text) { cmdMsg('Напишите, что поменять.', true); return; }
-  if (!S.apiKey) { cmdMsg('Сначала вставьте ключ OpenAI выше.', true); return; }
+  if (!aiKey()) { cmdMsg('Сначала вставьте ключ нейросети выше.', true); return; }
   if (!navigator.onLine) { cmdMsg('Нужен интернет.', true); return; }
   const b = balances();
   const state = {бюджет: S.budget, валюта_бюджета: S.base, начало: S.start, конец: S.end, человек: S.people, показ_в: view(), курсы: {USD_LKR: S.usdLKR, USD_RUB: S.usdRUB, USD_AED: S.usdAED, EUR_USD: S.eurUSD},
@@ -973,7 +1078,7 @@ $('csv').onclick = () => {
   shareFile('lanka-budget-' + today() + '.csv', 'text/csv', '﻿' + rows.concat(xr).map(r => r.map(csvCell).join(';')).join('\n'));
 };
 $('backup').onclick = () => {
-  const {apiKey, ...safe} = S;
+  const {apiKey, gKey, ...safe} = S;
   shareFile('lanka-budget-backup-' + today() + '.json', 'application/json', JSON.stringify({app: 'lanka-budget', v: 3, S: safe, E, X}, null, 1));
 };
 $('restore').onchange = async () => {
@@ -984,7 +1089,7 @@ $('restore').onchange = async () => {
     if (j.S) {
       for (const c of (j.S.cats || [])) if (c && c.id && !hasCat(c.id)) S.cats.push(c);
       for (const a of (j.S.accounts || [])) if (a && a.id && !accOf(a.id)) S.accounts.push(a);
-      if (!S.saved) Object.assign(S, j.S, {apiKey: S.apiKey, cats: S.cats, accounts: S.accounts});
+      if (!S.saved) Object.assign(S, j.S, {apiKey: S.apiKey, gKey: S.gKey, cats: S.cats, accounts: S.accounts});
     }
     const have = new Set(E.map(e => e.id)), hx = new Set(X.map(x => x.id)); let n = 0;
     for (const e of j.E) if (e && e.id && !have.has(e.id) && num(e.amount) > 0) { E.push({...e, amount: num(e.amount)}); n++; }
@@ -1029,7 +1134,7 @@ function render() {
   }
   migrate();
   fillSettings(); setTab('plan'); render(); renderDrafts(); renderNet();
-  $('welcome').hidden = !!S.apiKey;
+  $('welcome').hidden = !!aiKey();
   if (!S.saved) pMsg('Укажите бюджет, сколько человек и даты — ниже сразу посчитается, сколько выходит в день.');
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   processQueue();

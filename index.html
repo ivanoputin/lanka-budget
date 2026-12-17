@@ -213,10 +213,10 @@ textarea{resize:vertical;line-height:1.45}
  </section>
 
  <section class="card" data-tab="plan" aria-labelledby="aiH">
-  <h2 id="aiH">Прогноз от GPT</h2>
+  <h2 id="aiH">Прогноз от ИИ</h2>
   <textarea id="plans" rows="2" placeholder="Что впереди: сафари в Яле, поезд Канди — Элла, 4 ночи в Мириссе, жильё средним классом"></textarea>
   <button class="btn primary" id="askAi">Спросить прогноз</button>
-  <p id="ai" class="hint">До поездки GPT оценит, хватит ли бюджета на ваш маршрут и сколько закладывать на день. В поездке посмотрит на реальные траты и скажет, во сколько всё обойдётся и где сэкономить. Нужен интернет.</p>
+  <p id="ai" class="hint">До поездки ИИ оценит, хватит ли бюджета на ваш маршрут и сколько закладывать на день. В поездке посмотрит на реальные траты и скажет, во сколько всё обойдётся и где сэкономить. Нужен интернет.</p>
  </section>
 
  <!-- ===== Траты ===== -->
@@ -282,34 +282,39 @@ textarea{resize:vertical;line-height:1.45}
 
  <!-- ===== Настройки ===== -->
  <section class="card" data-tab="set" aria-labelledby="setH">
-  <h2 id="setH">Курсы и OpenAI</h2>
-  <p class="note" id="welcome" hidden>Вставьте ключ OpenAI, чтобы работали голос, фото чеков и прогнозы GPT. Без ключа работает всё остальное.</p>
+  <h2 id="setH">Курсы и нейросеть</h2>
+  <p class="note" id="welcome" hidden>Вставьте бесплатный ключ Gemini ниже, чтобы работали кнопка «Голос», фото чеков и прогнозы. Без ключа работает всё остальное.</p>
   <div class="set">
    <label>1 USD = LKR<input id="sLKR" inputmode="decimal"></label>
    <label>1 USD = RUB<input id="sRUB" inputmode="decimal"></label>
    <label>1 USD = AED<input id="sAED" inputmode="decimal"></label>
    <label>1 EUR = USD<input id="sEUR" inputmode="decimal"></label>
    <p class="hint wide" id="rateHint"></p>
-   <h3>OpenAI</h3>
-   <label class="wide">Ключ API<input type="password" id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-…"></label>
-   <label>Модель GPT<input id="sModel" autocapitalize="off" spellcheck="false"></label>
-   <label>Модель голоса<input id="sStt" autocapitalize="off" spellcheck="false"></label>
+   <h3>Нейросеть</h3>
+   <label class="wide">Через кого<select id="sProv"><option value="gemini">Google Gemini — бесплатно</option><option value="openai">OpenAI GPT — платно, по API</option></select></label>
+   <label class="wide pG">Ключ Gemini<input type="password" id="sGKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"></label>
+   <label class="wide pG">Модель<input id="sGModel" autocapitalize="off" spellcheck="false"></label>
+   <label class="wide pO">Ключ OpenAI<input type="password" id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-…"></label>
+   <label class="pO">Модель GPT<input id="sModel" autocapitalize="off" spellcheck="false"></label>
+   <label class="pO">Модель голоса<input id="sStt" autocapitalize="off" spellcheck="false"></label>
   </div>
-  <p class="hint">Ключ хранится только в этом телефоне и уходит только на api.openai.com. Поставьте лимит расходов в кабинете OpenAI.</p>
+  <p class="hint pG">Ключ бесплатный: aistudio.google.com → Get API key, нужен только аккаунт Google. Из России Gemini работает через VPN. На бесплатном тарифе Google может использовать запросы для улучшения своих моделей.</p>
+  <p class="hint pO">Ключ на platform.openai.com, оплата по факту. Поставьте лимит расходов в кабинете OpenAI.</p>
+  <p class="hint">Ключ хранится только в этом телефоне и уходит только выбранной нейросети.</p>
   <div class="row"><button class="btn primary" id="saveSet">Сохранить</button><button class="btn" id="testKey">Проверить ключ</button></div>
   <p class="msg" id="setMsg" aria-live="polite"></p>
  </section>
 
  <section class="card" data-tab="set" aria-labelledby="ceH">
   <h2 id="ceH">Категории</h2>
-  <p class="hint">Нажмите на цвет, чтобы сменить его. Подсказка помогает GPT относить траты к категории.</p>
+  <p class="hint">Нажмите на цвет, чтобы сменить его. Подсказка помогает ИИ относить траты к категории.</p>
   <div id="catEdit" style="display:grid;gap:10px"></div>
   <div class="addline"><input id="newCat" placeholder="Новая категория, например Дайвинг" aria-label="Название новой категории"><button class="btn" id="addCat">Добавить</button></div>
  </section>
 
  <section class="card" data-tab="set" aria-labelledby="cmdH">
-  <h2 id="cmdH">Изменить через GPT</h2>
-  <p class="hint">Напишите или продиктуйте, что поменять: категории, счета, бюджет, даты, курсы. GPT предложит изменения, вы подтвердите.</p>
+  <h2 id="cmdH">Изменить через ИИ</h2>
+  <p class="hint">Напишите или продиктуйте, что поменять: категории, счета, бюджет, даты, курсы. ИИ предложит изменения, вы подтвердите.</p>
   <textarea id="cmd" rows="3" placeholder="Добавь категорию «Дайвинг», у меня 1500 долларов наличными, бюджет 3000 долларов на двоих"></textarea>
   <button class="btn primary" id="cmdRun">Предложить изменения</button>
   <div id="cmdOut" hidden style="display:grid;gap:10px">
