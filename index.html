@@ -42,7 +42,13 @@ header{background:var(--band);color:var(--bink);padding-top:calc(env(safe-area-i
 .top h1 span{opacity:.7;font-family:var(--f2);font-weight:600}
 .gear{background:rgba(255,255,255,.13);border:0;border-radius:999px;min-height:40px;padding:0 14px;color:var(--bink);font-weight:700;font-size:14px}
 .net{font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:#ffd2cc;color:#7a120a;margin-left:6px;vertical-align:2px}
-.big{font-family:var(--f1);font-size:clamp(34px,10vw,50px);font-weight:700;line-height:1.05;margin:14px 0 4px;font-variant-numeric:tabular-nums}
+.cursw{display:inline-grid;grid-auto-flow:column;gap:2px;background:rgba(0,0,0,.22);border-radius:999px;padding:3px;margin-top:14px}
+.cursw button{border:0;background:transparent;color:var(--bink);opacity:.75;font-weight:800;font-size:14px;min-width:48px;min-height:36px;border-radius:999px;padding:0 10px}
+.cursw button[aria-pressed=true]{background:var(--gold);color:#3a0716;opacity:1}
+.big{font-family:var(--f1);font-size:clamp(34px,10vw,50px);font-weight:700;line-height:1.05;margin:10px 0 4px;font-variant-numeric:tabular-nums}
+.danger{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.ghost-bad{color:var(--bad)}
 .lead{font-size:15px;opacity:.92;margin:0}
 .lead b{color:var(--gold)}
 .meters{display:grid;gap:8px;margin:16px 0 6px}
@@ -146,6 +152,9 @@ textarea{resize:vertical;line-height:1.45}
    <h1>Шри-Ланка <span id="dates"></span><span class="net" id="net" hidden>офлайн</span></h1>
    <button class="gear" id="openSet" aria-expanded="false" aria-controls="setCard">Настройки</button>
   </div>
+  <div class="cursw" id="curSw" role="group" aria-label="Показывать суммы в валюте">
+   <button data-v="RUB" aria-pressed="false" aria-label="Рубли">₽</button><button data-v="LKR" aria-pressed="false" aria-label="Рупии">Rs</button><button data-v="USD" aria-pressed="false" aria-label="Доллары">$</button><button data-v="AED" aria-pressed="false" aria-label="Дирхамы">AED</button>
+  </div>
   <p class="big num" id="big">…</p>
   <p class="lead" id="lead"></p>
   <div class="meters">
@@ -167,10 +176,11 @@ textarea{resize:vertical;line-height:1.45}
    <label>Начало<input type="date" id="sStart"></label>
    <label>Конец<input type="date" id="sEnd"></label>
    <label>Бюджет<input id="sBudget" inputmode="decimal"></label>
-   <label>Валюта бюджета<select id="sBase"><option>RUB</option><option>USD</option><option>EUR</option><option>LKR</option></select></label>
+   <label>Валюта бюджета<select id="sBase"><option>RUB</option><option>LKR</option><option>USD</option><option>AED</option><option>EUR</option></select></label>
    <label>Человек<input id="sPeople" inputmode="numeric"></label>
    <label>1 USD = LKR<input id="sLKR" inputmode="decimal"></label>
    <label>1 USD = RUB<input id="sRUB" inputmode="decimal"></label>
+   <label>1 USD = AED<input id="sAED" inputmode="decimal"></label>
    <label>1 EUR = USD<input id="sEUR" inputmode="decimal"></label>
    <h3>OpenAI</h3>
    <label class="wide">Ключ API<input type="password" id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-…"></label>
@@ -181,6 +191,13 @@ textarea{resize:vertical;line-height:1.45}
   <p class="hint">Ключ хранится только в этом телефоне и уходит только на api.openai.com. Поставьте лимит расходов в кабинете OpenAI.</p>
   <div class="row"><button class="btn primary" id="saveSet">Сохранить</button><button class="btn" id="testKey">Проверить ключ</button><button class="btn" id="closeSet">Закрыть</button></div>
   <p class="msg" id="setMsg" aria-live="polite"></p>
+  <div class="danger">
+   <button class="btn ghost-bad" id="resetBtn">Обнулить траты</button>
+   <div id="resetAsk" hidden style="display:grid;gap:8px">
+    <p class="note" id="resetQ"></p>
+    <div class="row"><button class="btn bad" id="resetYes">Обнулить</button><button class="btn" id="resetBackup">Сначала копию</button><button class="btn" id="resetNo">Отмена</button></div>
+   </div>
+  </div>
  </section>
 
  <section class="card" aria-labelledby="addH">

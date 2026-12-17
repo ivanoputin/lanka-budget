@@ -16,8 +16,9 @@ const CATS = [
 ];
 const CAT = Object.fromEntries(CATS.map(c => [c[0], c]));
 const ONE = new Set(['flight']);
-const CURS = ['LKR', 'USD', 'RUB', 'EUR'];
-const SYM = {RUB: '₽', USD: '$', EUR: '€', LKR: 'Rs'};
+const CURS = ['LKR', 'RUB', 'USD', 'AED', 'EUR'];
+const SYM = {RUB: '₽', USD: '$', EUR: '€', LKR: 'Rs', AED: 'AED'};
+const VIEW = ['RUB', 'LKR', 'USD', 'AED'];
 const SRC = {voice: 'голосом', photo: 'по фото', text: 'текстом', hand: ''};
 
 /* ---------- dates & numbers ---------- */
@@ -38,12 +39,12 @@ const num = v => Number(String(v ?? '').replace(/\s/g, '').replace(',', '.'));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /* ---------- state ---------- */
-const DEF = () => { const t = today(); return {start: t, end: addDays(t, 13), budget: 250000, base: 'RUB', people: 2, usdLKR: 300, usdRUB: 80, eurUSD: 1.16, plans: '', apiKey: '', model: 'gpt-5-mini', stt: 'gpt-4o-mini-transcribe', saved: false}; };
+const DEF = () => { const t = today(); return {start: t, end: addDays(t, 13), budget: 250000, base: 'RUB', people: 2, usdLKR: 300, usdRUB: 80, usdAED: 3.6725, eurUSD: 1.16, view: 'RUB', plans: '', apiKey: '', model: 'gpt-5-mini', stt: 'gpt-4o-mini-transcribe', saved: false}; };
 let S = DEF(), E = [], X = [], D = [], Q = [], ST = null, askDel = null, lastDel = null;
 
 /* LKR rate: weighted average of the user's own exchanges when there are any, else the settings rate */
 const R = {lkr: 0, got: 0, gave: 0};
-const nonLkrUSD = (a, c) => c === 'USD' ? a : c === 'RUB' ? a / S.usdRUB : c === 'EUR' ? a * S.eurUSD : 0;
+const nonLkrUSD = (a, c) => c === 'USD' ? a : c === 'RUB' ? a / S.usdRUB : c === 'AED' ? a / S.usdAED : c === 'EUR' ? a * S.eurUSD : 0;
 function recalcRate() {
   let l = 0, u = 0, got = 0, gave = 0;
   for (const x of X) {
@@ -53,11 +54,13 @@ function recalcRate() {
   R.lkr = u > 0 ? l / u : 0; R.got = got; R.gave = gave;
 }
 const lkr = () => R.lkr || S.usdLKR;
-const toUSD = (a, c) => c === 'USD' ? a : c === 'LKR' ? a / lkr() : c === 'RUB' ? a / S.usdRUB : a * S.eurUSD;
-const fromUSD = (u, c) => c === 'USD' ? u : c === 'LKR' ? u * lkr() : c === 'RUB' ? u * S.usdRUB : u / S.eurUSD;
+const toUSD = (a, c) => c === 'USD' ? a : c === 'LKR' ? a / lkr() : c === 'RUB' ? a / S.usdRUB : c === 'AED' ? a / S.usdAED : a * S.eurUSD;
+const fromUSD = (u, c) => c === 'USD' ? u : c === 'LKR' ? u * lkr() : c === 'RUB' ? u * S.usdRUB : c === 'AED' ? u * S.usdAED : u / S.eurUSD;
 const conv = (a, c) => fromUSD(toUSD(+a || 0, c), S.base);
-const money = (n, c = S.base) => nf.format(Math.round(n)) + ' ' + SYM[c];
-const moneyOrig = (n, c) => ((c === 'USD' || c === 'EUR') ? nf2.format(n) : nf.format(n)) + ' ' + SYM[c];
+/* sums are kept in the budget currency; money() shows them in the currency picked in the header */
+const view = () => CURS.includes(S.view) ? S.view : S.base;
+const money = n => { const v = view(), x = v === S.base ? n : fromUSD(toUSD(n, S.base), v); return nf.format(Math.round(x)) + ' ' + SYM[v]; };
+const moneyOrig = (n, c) => ((c === 'USD' || c === 'EUR' || c === 'AED') ? nf2.format(n) : nf.format(n)) + ' ' + SYM[c];
 
 /* ---------- IndexedDB ---------- */
 let dbp = null;
@@ -135,6 +138,7 @@ function meter(id, frac, label, over) {
 function renderHero() {
   const st = ST = stats();
   $('dates').textContent = shortF.format(dOf(S.start)) + ' — ' + shortF.format(dOf(S.end));
+  for (const b of document.querySelectorAll('#curSw button')) b.setAttribute('aria-pressed', b.dataset.v === view());
   const rest = S.budget - st.spent;
   if (st.before) {
     $('big').textContent = money(rest);
@@ -205,7 +209,7 @@ function renderList() {
     h += '<div class="day"><div class="dayh"><span>' + esc(okDate(d) ? dayF.format(dOf(d)) : 'без даты') + '</span><span class="num">' + esc(money(sum)) + '</span></div>';
     for (const e of items) {
       const c = CAT[e.cat] || CAT.other, meta = [c[1], SRC[e.src]].filter(Boolean).join(' · ');
-      h += '<div class="it"><span class="dot" style="background:' + c[2] + '"></span><button class="what" data-edit="' + esc(e.id) + '"><b>' + esc(e.note || c[1]) + '</b><small>' + esc(meta) + '</small></button><span class="amt num">' + esc(moneyOrig(e.amount, e.cur)) + (e.cur !== S.base ? '<small>≈ ' + esc(money(conv(e.amount, e.cur))) + '</small>' : '') + '</span><button class="x" data-del="' + esc(e.id) + '" aria-label="Удалить">×</button>';
+      h += '<div class="it"><span class="dot" style="background:' + c[2] + '"></span><button class="what" data-edit="' + esc(e.id) + '"><b>' + esc(e.note || c[1]) + '</b><small>' + esc(meta) + '</small></button><span class="amt num">' + esc(moneyOrig(e.amount, e.cur)) + (e.cur !== view() ? '<small>≈ ' + esc(money(conv(e.amount, e.cur))) + '</small>' : '') + '</span><button class="x" data-del="' + esc(e.id) + '" aria-label="Удалить">×</button>';
       if (askDel === e.id) h += '<div class="confirm"><span>Удалить эту трату?</span><button class="btn" data-yes="' + esc(e.id) + '">Удалить</button><button class="btn" data-no="1">Нет</button></div>';
       h += '</div>';
     }
@@ -247,7 +251,7 @@ $('list').addEventListener('click', ev => {
   if (b.dataset.yes) {
     const i = E.findIndex(e => e.id === b.dataset.yes);
     askDel = null;
-    if (i >= 0) { lastDel = E[i]; E.splice(i, 1); persist(); render(); toast('Трата удалена', true); }
+    if (i >= 0) { const gone = E[i]; E.splice(i, 1); persist(); render(); toast('Трата удалена', () => { E.push(gone); }); }
     return;
   }
   if (b.dataset.edit) {
@@ -259,17 +263,43 @@ $('list').addEventListener('click', ev => {
 });
 
 /* ---------- toast ---------- */
-let tt;
+let tt, undoFn = null;
 function toast(t, undo) {
-  $('toastT').textContent = t; $('toastB').hidden = !undo; $('toast').hidden = false;
-  clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; lastDel = null; }, undo ? 6000 : 2600);
+  $('toastT').textContent = t; $('toastB').hidden = !undo; $('toast').hidden = false; undoFn = undo || null;
+  clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; undoFn = null; }, undo ? 10000 : 2600);
 }
-$('toastB').onclick = () => { if (!lastDel) return; E.push(lastDel); lastDel = null; $('toast').hidden = true; persist(); render(); };
+$('toastB').onclick = async () => { const f = undoFn; undoFn = null; $('toast').hidden = true; if (!f) return; await f(); persist(); render(); renderQueue(); };
+
+/* ---------- display currency ---------- */
+$('curSw').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]'); if (!b || b.dataset.v === view()) return;
+  S.view = b.dataset.v; persist(); render();
+});
+
+/* ---------- reset ---------- */
+const resetAsk = o => { $('resetAsk').hidden = !o; $('resetBtn').hidden = o; };
+$('resetBtn').onclick = () => {
+  $('resetQ').textContent = 'Удалить все траты (' + E.length + '), обмены (' + X.length + ')' + (Q.length ? ' и записи в очереди (' + Q.length + ')' : '') + '? Даты, бюджет, курсы и ключ останутся.';
+  resetAsk(true);
+};
+$('resetNo').onclick = () => resetAsk(false);
+$('resetBackup').onclick = () => $('backup').click();
+$('resetYes').onclick = async () => {
+  const keep = {E, X, D, Q};
+  E = []; X = []; D = []; Q = [];
+  try { await tx('queue', 'readwrite', s => s.clear()); } catch (e) {}
+  persist(); render(); renderDrafts(); renderQueue(); resetAsk(false); openSet(false); $('ai').textContent = '';
+  toast('Траты обнулены', async () => {
+    E = keep.E.concat(E); X = keep.X.concat(X); D = keep.D.concat(D);
+    for (const it of keep.Q) { try { await qPut(it); Q.push(it); } catch (e) {} }
+    renderDrafts();
+  });
+};
 
 /* ---------- settings ---------- */
 function fillSettings() {
   $('sStart').value = S.start; $('sEnd').value = S.end; $('sBudget').value = S.budget; $('sBase').value = S.base; $('sPeople').value = S.people;
-  $('sLKR').value = S.usdLKR; $('sRUB').value = S.usdRUB; $('sEUR').value = S.eurUSD;
+  $('sLKR').value = S.usdLKR; $('sRUB').value = S.usdRUB; $('sAED').value = S.usdAED; $('sEUR').value = S.eurUSD;
   $('sKey').value = S.apiKey; $('sModel').value = S.model; $('sStt').value = S.stt;
 }
 function openSet(o) {
@@ -280,13 +310,13 @@ $('openSet').onclick = () => openSet($('setCard').hidden);
 $('closeSet').onclick = () => openSet(false);
 function readSettings() {
   return {start: $('sStart').value, end: $('sEnd').value, budget: num($('sBudget').value), base: $('sBase').value,
-    people: Math.max(1, Math.round(num($('sPeople').value)) || 1), usdLKR: num($('sLKR').value), usdRUB: num($('sRUB').value), eurUSD: num($('sEUR').value),
+    people: Math.max(1, Math.round(num($('sPeople').value)) || 1), usdLKR: num($('sLKR').value), usdRUB: num($('sRUB').value), usdAED: num($('sAED').value), eurUSD: num($('sEUR').value),
     apiKey: $('sKey').value.trim(), model: $('sModel').value.trim() || 'gpt-5-mini', stt: $('sStt').value.trim() || 'gpt-4o-mini-transcribe'};
 }
 function setMsg(t, err) { $('setMsg').textContent = t; $('setMsg').className = 'msg' + (err ? ' err' : ''); }
 $('saveSet').onclick = () => {
   const n = readSettings();
-  const bad = !okDate(n.start) || !okDate(n.end) ? 'Укажите обе даты.' : diff(n.start, n.end) < 0 ? 'Конец поездки раньше начала.' : !(n.budget > 0) ? 'Бюджет должен быть больше нуля.' : !(n.usdLKR > 0 && n.usdRUB > 0 && n.eurUSD > 0) ? 'Курсы должны быть больше нуля.' : '';
+  const bad = !okDate(n.start) || !okDate(n.end) ? 'Укажите обе даты.' : diff(n.start, n.end) < 0 ? 'Конец поездки раньше начала.' : !(n.budget > 0) ? 'Бюджет должен быть больше нуля.' : !(n.usdLKR > 0 && n.usdRUB > 0 && n.usdAED > 0 && n.eurUSD > 0) ? 'Курсы должны быть больше нуля.' : '';
   if (bad) { setMsg(bad, true); return; }
   Object.assign(S, n, {saved: true});
   persist(); render(); openSet(false); $('welcome').hidden = true; toast('Настройки сохранены');
@@ -383,10 +413,10 @@ function norm(o, src, date) {
 }
 
 /* ---------- offline text parser ---------- */
-const curWord = w => /руб|₽|rub/i.test(w) ? 'RUB' : /долл|бакс|\$|usd/i.test(w) ? 'USD' : /евро|€|eur/i.test(w) ? 'EUR' : /рупи|lkr|rs/i.test(w) ? 'LKR' : '';
+const curWord = w => /руб|₽|rub/i.test(w) ? 'RUB' : /долл|бакс|\$|usd/i.test(w) ? 'USD' : /евро|€|eur/i.test(w) ? 'EUR' : /дирх|aed/i.test(w) ? 'AED' : /рупи|lkr|rs/i.test(w) ? 'LKR' : '';
 function localExchange(text, base) {
   if (!/поменял|обменял|обмен|снял|банкомат|atm/i.test(text)) return null;
-  const re = /(\d[\d\s]*(?:[.,]\d+)?)\s*(к\b|k\b|тыс\S*|тыщ\S*)?\s*(руб\S*|₽|долл\S*|бакс\S*|\$|евро|€|рупи\S*|lkr|usd|eur|rs\b)?/gi;
+  const re = /(\d[\d\s]*(?:[.,]\d+)?)\s*(к\b|k\b|тыс\S*|тыщ\S*)?\s*(руб\S*|₽|долл\S*|бакс\S*|\$|евро|€|дирх\S*|aed|рупи\S*|lkr|usd|eur|rs\b)?/gi;
   const ms = [...text.matchAll(re)].filter(m => m[1].trim()).map(m => ({a: parseFloat(m[1].replace(/\s/g, '').replace(',', '.')) * (m[2] ? 1000 : 1), c: curWord(m[3] || ''), i: m.index}));
   if (ms.length < 2) return null;
   let [p, q] = ms; const fee = ms[2];
@@ -407,9 +437,9 @@ function localParseExp(text, base) {
     const m = p.match(/(\d[\d\s]*(?:[.,]\d+)?)\s*(к|k|тыс\S*|тыщ\S*)?/i); if (!m) return [];
     let a = parseFloat(m[1].replace(/\s/g, '').replace(',', '.')); if (m[2]) a *= 1000;
     const l = p.toLowerCase();
-    const cur = /руб|₽/.test(l) ? 'RUB' : /долл|бакс|\$|usd/.test(l) ? 'USD' : /евро|€|eur/.test(l) ? 'EUR' : 'LKR';
+    const cur = /руб|₽/.test(l) ? 'RUB' : /долл|бакс|\$|usd/.test(l) ? 'USD' : /евро|€|eur/.test(l) ? 'EUR' : /дирх|aed/.test(l) ? 'AED' : 'LKR';
     const cat = (CATS.find(c => c[4].test(l)) || CAT.other)[0];
-    const note = p.replace(m[0], ' ').replace(/рупи\S*|руб\S*|доллар\S*|бакс\S*|евро|lkr|rs\b/gi, '').replace(/\s+/g, ' ').trim();
+    const note = p.replace(m[0], ' ').replace(/рупи\S*|руб\S*|доллар\S*|бакс\S*|дирх\S*|aed|евро|lkr|rs\b/gi, '').replace(/\s+/g, ' ').trim();
     return [{amount: a, currency: cur, category: cat, note: note.charAt(0).toUpperCase() + note.slice(1), date: /вчера/.test(l) ? addDays(base, -1) : base}];
   });
 }
@@ -456,7 +486,7 @@ async function transcribe(item) {
 }
 const catText = () => CATS.map(c => c[0] + ' — ' + c[1] + ': ' + c[3]).join('\n');
 const rules = date => 'Запись сделана ' + date + ' (день перед ним: ' + addDays(date, -1) + '). Поездка с ' + S.start + ' по ' + S.end + '.\n' +
-  'Валюта по умолчанию LKR (рупии, Rs, රු). «рублей» → RUB, «долларов», «баксов» → USD, «евро» → EUR. «тысяча», «тыщ», «к» после числа = ×1000.\n' +
+  'Валюта по умолчанию LKR (рупии, Rs, රු). «рублей» → RUB, «долларов», «баксов» → USD, «дирхамов» → AED, «евро» → EUR. «тысяча», «тыщ», «к» после числа = ×1000.\n' +
   'Категории (id — название: примеры):\n' + catText() + '\n' +
   'Обмен валюты — это не трата: «поменял 200 долларов на 59 тысяч рупий», «снял в банкомате 20000 рупий, списали 5900 рублей», квитанция обменника. Его клади в exchanges: from_amount/from_currency — что отдали (или сколько списали с карты), to_amount/to_currency — что получили на руки, fee/fee_currency — отдельная комиссия, если названа (иначе 0). Комиссия банкомата из чека тоже идёт в fee.\n' +
   'Ответь только JSON-объектом вида {"expenses": [{"amount": 2500, "currency": "LKR", "category": "transport", "note": "Тук-тук до Галле", "date": "YYYY-MM-DD"}], "exchanges": [{"from_amount": 200, "from_currency": "USD", "to_amount": 59000, "to_currency": "LKR", "fee": 0, "fee_currency": "LKR", "note": "Обменник в Коломбо", "date": "YYYY-MM-DD"}]}. note — коротко по-русски, без суммы. Если суммы нет — не выдумывай, пропусти. Пустые списки оставляй пустыми.';
@@ -644,7 +674,7 @@ $('askAi').onclick = async () => {
     потрачено: Math.round(st.spent), до_поездки: Math.round(st.pre),
     по_категориям: Object.fromEntries(Object.entries(st.byCat).map(([k, v]) => [(CAT[k] || CAT.other)[1], Math.round(v)])),
     по_дням: days, средний_расход_в_день_без_разовых: Math.round(st.avg), прогноз_по_среднему: st.proj == null ? null : Math.round(st.proj),
-    курс: {USD_LKR: Math.round(lkr()), USD_LKR_по_обменам: !!R.lkr, USD_RUB: S.usdRUB, EUR_USD: S.eurUSD},
+    курс: {USD_LKR: Math.round(lkr()), USD_LKR_по_обменам: !!R.lkr, USD_RUB: S.usdRUB, USD_AED: S.usdAED, EUR_USD: S.eurUSD},
     обмены: X.map(x => ({дата: x.date, отдали: x.from + ' ' + x.fromCur, получили: x.to + ' ' + x.toCur, комиссия: x.fee ? x.fee + ' ' + x.feeCur : 0})),
     рупий_наменяно: Math.round(R.got)};
   const prompt = 'Ты помогаешь путешественникам (человек: ' + S.people + ') держать бюджет поездки по Шри-Ланке. Все суммы ниже в ' + S.base + '.\n' +
