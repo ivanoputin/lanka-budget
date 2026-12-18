@@ -179,6 +179,8 @@ textarea{resize:vertical;line-height:1.45}
 .xrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px}
 .xrow label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mut)}
 .xrow label input,.xrow label select{color:var(--ink);font-weight:400}
+.xlab{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mut)}
+.xlab select{color:var(--ink);font-weight:400}
 .rate{font-weight:800;font-size:15px;margin:0}
 
 .cedit{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center}
@@ -251,12 +253,13 @@ textarea{resize:vertical;line-height:1.45}
   <h2 id="plAddH">Добавить в план</h2>
   <div class="xform">
    <input id="plNote" placeholder="Что: вилла в Мириссе, уроки сёрфинга" aria-label="Что">
-   <div class="xrow"><label>Цена<input id="plAmt" inputmode="decimal" placeholder="40"></label><label>Валюта<select id="plCur"></select></label></div>
-   <div class="xrow"><label>Сколько раз<input id="plQty" inputmode="decimal" placeholder="1"></label><label>Категория<select id="plCat"></select></label></div>
+   <div class="xrow"><label>Сумма всего<input id="plAmt" inputmode="decimal" placeholder="400"></label><label>Валюта<select id="plCur"></select></label></div>
+   <div class="xrow"><label>За сколько<input id="plN" inputmode="numeric" placeholder="5"></label><label>Чего<select id="plUnit"></select></label></div>
+   <label class="xlab">Категория<select id="plCat"></select></label>
    <p class="rate" id="plCalc"></p>
    <div class="row"><button class="btn accent grow" id="plSave">Добавить в план</button><button class="btn" id="plCancel" hidden>Отмена</button></div>
    <p class="msg" id="plMsg" aria-live="polite"></p>
-   <p class="hint">«Сколько раз» — ночей, уроков, дней аренды. Например, 5 ночей по 40 $.</p>
+   <p class="hint">Например: вилла — 400 $ за 5 ночей, сёрфинг — 24 000 Rs за 3 урока. «За сколько» можно не заполнять.</p>
   </div>
  </section>
 

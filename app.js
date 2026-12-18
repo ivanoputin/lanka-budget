@@ -75,6 +75,8 @@ function migrate() {
   if (S.spendAcc !== 'all' && !accOf(S.spendAcc)) S.spendAcc = 'all';
   if (!Array.isArray(S.planned)) S.planned = [];
   for (const p of S.planned) if (!hasCat(p.cat)) p.cat = 'other';
+  /* first plan version stored price × qty; now the amount is the total and n is just "for how many" */
+  for (const p of S.planned) if (p.qty != null) { p.amount = (+p.amount || 0) * (+p.qty || 1); p.n = +p.qty > 1 ? +p.qty : 0; p.unit = p.cat === 'stay' ? 'nights' : 'times'; delete p.qty; }
   for (const e of E) { if (!accOf(e.acc) || accOf(e.acc).cur !== e.cur) e.acc = (accFor(e.cur) || newAccount(e.cur)).id; if (!hasCat(e.cat)) e.cat = 'other'; }
   for (const x of X) {
     if (!accOf(x.fromAcc)) x.fromAcc = (accFor(x.fromCur) || newAccount(x.fromCur)).id;
@@ -1335,25 +1337,30 @@ function marketLine() {
 $('ratesBtn').onclick = () => updateRates(true);
 
 /* ---------- plan: costs known in advance, kept apart from real spending ---------- */
-const planTotal = p => (+p.amount || 0) * (+p.qty || 1);
+/* an item is a total sum, optionally "for N nights/days/lessons" so the per-unit price can be shown */
+const UNITS = {nights: ['ночь', 'ночи', 'ночей'], days: ['день', 'дня', 'дней'], lessons: ['урок', 'урока', 'уроков'], times: ['раз', 'раза', 'раз']};
+const unitWord = (n, u) => { const f = UNITS[u] || UNITS.times; return plural(n, f[0], f[1], f[2]); };
+const planTotal = p => +p.amount || 0;
 const planSum = () => S.planned.reduce((t, p) => t + conv(planTotal(p), p.cur), 0);
+const planFor = p => p.n > 0 ? 'за ' + nf.format(p.n) + ' ' + unitWord(p.n, p.unit) + (p.n > 1 ? ' · ' + fmtCur(p.amount / p.n, p.cur) + ' за ' + (UNITS[p.unit] || UNITS.times)[0] : '') : '';
 let plEdit = null;
 function plMsg(t, err) { $('plMsg').textContent = t; $('plMsg').className = 'msg' + (err ? ' err' : ''); }
 function plCalc() {
-  const a = num($('plAmt').value), q = num($('plQty').value) || 1, c = $('plCur').value;
-  $('plCalc').textContent = a > 0 ? (q !== 1 ? nf2.format(q) + ' × ' + fmtCur(a, c) + ' = ' : 'Итого ') + fmtCur(a * q, c) + (c !== view() ? ' ≈ ' + money(conv(a * q, c)) : '') : '';
+  const a = num($('plAmt').value), n = Math.round(num($('plN').value)) || 0, c = $('plCur').value;
+  $('plCalc').textContent = a > 0 ? fmtCur(a, c) + (n > 0 ? ' ' + planFor({amount: a, n, unit: $('plUnit').value, cur: c}) : '') + (c !== view() ? ' ≈ ' + money(conv(a, c)) : '') : '';
 }
-for (const id of ['plAmt', 'plQty', 'plCur']) $(id).addEventListener('input', plCalc);
+for (const id of ['plAmt', 'plN', 'plCur', 'plUnit']) $(id).addEventListener('input', plCalc);
+$('plCat').addEventListener('change', () => { if (!$('plN').value.trim()) $('plUnit').value = $('plCat').value === 'stay' ? 'nights' : $('plCat').value === 'tours' ? 'lessons' : 'days'; });
 function plClear() {
-  plEdit = null; for (const id of ['plNote', 'plAmt', 'plQty']) $(id).value = '';
+  plEdit = null; for (const id of ['plNote', 'plAmt', 'plN']) $(id).value = '';
   $('plAddH').textContent = 'Добавить в план'; $('plSave').textContent = 'Добавить в план'; $('plCancel').hidden = true; plMsg(''); plCalc();
 }
 $('plCancel').onclick = plClear;
 $('plSave').onclick = () => {
-  const a = num($('plAmt').value), q = $('plQty').value.trim() ? num($('plQty').value) : 1, cat = $('plCat').value;
-  if (!(a > 0)) { plMsg('Укажите цену.', true); $('plAmt').focus(); return; }
-  if (!(q > 0)) { plMsg('«Сколько раз» должно быть больше нуля.', true); return; }
-  const p = {id: plEdit || uid(), note: $('plNote').value.trim().slice(0, 80) || catOf(cat).name, amount: a, qty: q, cur: $('plCur').value, cat};
+  const a = num($('plAmt').value), nRaw = $('plN').value.trim(), n = nRaw ? Math.round(num(nRaw)) : 0, cat = $('plCat').value;
+  if (!(a > 0)) { plMsg('Укажите сумму.', true); $('plAmt').focus(); return; }
+  if (nRaw && !(n > 0)) { plMsg('«За сколько» — целое число, например 5.', true); return; }
+  const p = {id: plEdit || uid(), note: $('plNote').value.trim().slice(0, 80) || catOf(cat).name, amount: a, cur: $('plCur').value, n, unit: $('plUnit').value, cat};
   const i = S.planned.findIndex(x => x.id === p.id);
   if (i >= 0) S.planned[i] = p; else S.planned.push(p);
   S.plCur = p.cur; S.plCat = p.cat;
@@ -1368,6 +1375,7 @@ function renderPlan() {
     t('На остальное в день', money(free / days), money(free / days / ppl) + ' на человека', free < 0 ? 'warn' : '');
   const f = document.activeElement;
   if (f !== $('plCur')) $('plCur').innerHTML = curOpts($('plCur').value || S.plCur || 'USD');
+  if (f !== $('plUnit')) { const u = $('plUnit').value || 'nights'; $('plUnit').innerHTML = opts([['nights', 'ночей'], ['days', 'дней'], ['lessons', 'уроков'], ['times', 'раз']], u); }
   if (f !== $('plCat')) { const v = $('plCat').value || S.plCat || 'stay'; $('plCat').innerHTML = opts(S.cats.map(c => [c.id, c.name]), hasCat(v) ? v : 'stay'); }
   const byPlan = {};
   for (const p of S.planned) byPlan[p.cat] = (byPlan[p.cat] || 0) + conv(planTotal(p), p.cur);
@@ -1377,7 +1385,7 @@ function renderPlan() {
   const items = [...S.planned].sort((a, b) => S.cats.findIndex(c => c.id === a.cat) - S.cats.findIndex(c => c.id === b.cat));
   $('plList').innerHTML = items.length ? items.map(p => {
     const c = catOf(p.cat), tot = planTotal(p);
-    return '<div class="it"><span class="dot" style="background:' + esc(c.color) + '"></span><button class="what" data-pedit="' + esc(p.id) + '"><b>' + esc(p.note) + '</b><small>' + esc(c.name + (p.qty !== 1 ? ' · ' + nf2.format(p.qty) + ' × ' + fmtCur(p.amount, p.cur) : '')) + '</small></button><span class="amt num">' + esc(fmtCur(tot, p.cur)) + (p.cur !== view() ? '<small>≈ ' + esc(money(conv(tot, p.cur))) + '</small>' : '') + '</span><button class="x" data-pdel="' + esc(p.id) + '" aria-label="Удалить из плана">×</button>' +
+    return '<div class="it"><span class="dot" style="background:' + esc(c.color) + '"></span><button class="what" data-pedit="' + esc(p.id) + '"><b>' + esc(p.note) + '</b><small>' + esc([c.name, planFor(p)].filter(Boolean).join(' · ')) + '</small></button><span class="amt num">' + esc(fmtCur(tot, p.cur)) + (p.cur !== view() ? '<small>≈ ' + esc(money(conv(tot, p.cur))) + '</small>' : '') + '</span><button class="x" data-pdel="' + esc(p.id) + '" aria-label="Удалить из плана">×</button>' +
       (askDel === 'p:' + p.id ? '<div class="confirm"><span>Убрать из плана?</span><button class="btn" data-pyes="' + esc(p.id) + '">Убрать</button><button class="btn" data-pno="1">Нет</button></div>' : '') + '</div>';
   }).join('') : '<p class="empty">Пока пусто. Добавьте жильё, сёрфинг, экскурсии — всё, что знаете заранее.</p>';
 }
@@ -1388,7 +1396,7 @@ $('plList').addEventListener('click', ev => {
   if (b.dataset.pyes) { const gone = S.planned.find(p => p.id === b.dataset.pyes); S.planned = S.planned.filter(p => p.id !== b.dataset.pyes); askDel = null; persist(); render(); toast('Убрано из плана', () => { if (gone) S.planned.push(gone); }); return; }
   if (b.dataset.pedit) {
     const p = S.planned.find(x => x.id === b.dataset.pedit); if (!p) return;
-    plEdit = p.id; $('plNote').value = p.note; $('plAmt').value = p.amount; $('plQty').value = p.qty !== 1 ? p.qty : ''; $('plCur').value = p.cur; $('plCat').value = p.cat;
+    plEdit = p.id; $('plNote').value = p.note; $('plAmt').value = p.amount; $('plN').value = p.n > 0 ? p.n : ''; $('plCur').value = p.cur; $('plUnit').value = p.unit || 'nights'; $('plCat').value = p.cat;
     $('plAddH').textContent = 'Изменить план'; $('plSave').textContent = 'Сохранить'; $('plCancel').hidden = false; plMsg(''); plCalc();
     $('plAddH').scrollIntoView({behavior: 'smooth'});
   }
