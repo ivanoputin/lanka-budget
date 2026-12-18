@@ -45,7 +45,7 @@ const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10; return
 
 /* ---------- state ---------- */
 const DEF = () => { const t = today(); return {start: t, end: addDays(t, 13), budget: 250000, base: 'RUB', people: 2, usdLKR: 300, usdRUB: 80, usdAED: 3.6725, eurUSD: 1.16, view: 'RUB', spendAcc: 'all', plans: '',
-  provider: 'gemini', gKey: '', gModel: 'gemini-flash-latest', apiKey: '', model: 'gpt-5-mini', stt: 'gpt-4o-mini-transcribe', saved: false, cats: DEF_CATS.map(c => ({...c})), accounts: DEF_ACCS.map(a => ({...a})), defAcc: 'lkr'}; };
+  provider: 'gemini', gKey: '', gModel: 'gemini-flash-latest', apiKey: '', model: 'gpt-5-mini', stt: 'gpt-4o-mini-transcribe', saved: false, cats: DEF_CATS.map(c => ({...c})), accounts: DEF_ACCS.map(a => ({...a})), defAcc: 'lkr', planned: [], ratesAt: 0, ratesSrc: ''}; };
 let S = DEF(), E = [], X = [], D = [], Q = [], ST = null, askDel = null, tab = 'plan';
 
 const isG = () => S.provider !== 'openai';
@@ -73,6 +73,8 @@ function migrate() {
   if (!Array.isArray(S.accounts) || !S.accounts.length) S.accounts = DEF_ACCS.map(a => ({...a}));
   if (!accOf(S.defAcc)) S.defAcc = (accFor('LKR') || S.accounts[0]).id;
   if (S.spendAcc !== 'all' && !accOf(S.spendAcc)) S.spendAcc = 'all';
+  if (!Array.isArray(S.planned)) S.planned = [];
+  for (const p of S.planned) if (!hasCat(p.cat)) p.cat = 'other';
   for (const e of E) { if (!accOf(e.acc) || accOf(e.acc).cur !== e.cur) e.acc = (accFor(e.cur) || newAccount(e.cur)).id; if (!hasCat(e.cat)) e.cat = 'other'; }
   for (const x of X) {
     if (!accOf(x.fromAcc)) x.fromAcc = (accFor(x.fromCur) || newAccount(x.fromCur)).id;
@@ -253,6 +255,8 @@ function renderTiles() {
     t('На человека в день', money(S.budget / days / ppl), ppl + ' ' + plural(ppl, 'человек', 'человека', 'человек')) +
     t('На человека за поездку', money(S.budget / ppl), '') +
     t('Потрачено', money(st.spent), Math.round(st.spent / S.budget * 100) + '% бюджета');
+  const pls = planSum();
+  if (pls > 0) h += t('Запланировано', money(pls), 'на остальное ' + money((S.budget - pls) / days) + ' в день', S.budget - pls < 0 ? 'warn' : '');
   if (st.el > 0) {
     const plan = S.budget / days, good = st.avg <= plan;
     h += t('Тратите в день', money(st.avg), (good ? 'ниже плана на ' : 'выше плана на ') + money(Math.abs(plan - st.avg)), good ? 'good' : 'warn') +
@@ -568,7 +572,7 @@ $('curSw').addEventListener('click', e => {
 
 /* ---------- settings ---------- */
 function fillSettings() {
-  $('sLKR').value = S.usdLKR; $('sRUB').value = S.usdRUB; $('sAED').value = S.usdAED; $('sEUR').value = S.eurUSD;
+  fillRates();
   $('sKey').value = S.apiKey; $('sModel').value = S.model; $('sStt').value = S.stt;
   $('sProv').value = isG() ? 'gemini' : 'openai'; $('sGKey').value = S.gKey; $('sGModel').value = S.gModel;
   provUI();
@@ -950,9 +954,9 @@ async function processQueue(manual) {
   if (stop) say(stop, true);
   else if (added) { say('Проверьте и сохраните.'); setTab('spend'); }
 }
-addEventListener('online', () => { renderNet(); processQueue(); });
+addEventListener('online', () => { renderNet(); processQueue(); updateRates(); });
 addEventListener('offline', renderNet);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { processQueue(); if (ST && ST.t !== today()) render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { processQueue(); updateRates(); if (ST && ST.t !== today()) render(); } });
 function renderNet() { $('net').hidden = navigator.onLine; renderQueue(); }
 
 /* ---------- voice recording ---------- */
@@ -1050,7 +1054,7 @@ $('askAi').onclick = async () => {
     : 'Дай прогноз итоговых трат к концу поездки. Учти темп трат по дням, разовые траты, остатки на счетах, планы впереди и типичные цены на Шри-Ланке.';
   const prompt = 'Ты помогаешь путешественникам держать бюджет поездки по Шри-Ланке. Все суммы ниже в ' + S.base + '.\n' + intro + '\n' +
     'Ответ по-русски, простым текстом без markdown, звёздочек и решёток, до 160 слов, четыре коротких абзаца: 1) прогноз или оценка одной цифрой и разумный диапазон; 2) что сильнее всего двигает сумму; 3) сколько можно тратить в день на всех и на человека, чтобы уложиться; 4) один-два конкретных совета, включая обмен валюты (сколько рупий понадобится, если по счетам видно, что их мало).\n\n' +
-    'Данные: ' + JSON.stringify(data) + '\nПланы: ' + ($('plans').value.trim().slice(0, 1500) || 'не указаны');
+    'Данные (запланировано — траты, известные заранее; часть из них может уже быть оплачена и сидеть в тратах): ' + JSON.stringify({...data, запланировано: S.planned.map(p => ({что: p.note, категория: catOf(p.cat).name, сумма: Math.round(conv(planTotal(p), p.cur))}))}) + '\nПланы: ' + ($('plans').value.trim().slice(0, 1500) || 'не указаны');
   $('askAi').disabled = true; out.className = ''; out.textContent = 'Думаю… обычно 10–40 секунд';
   try { out.textContent = (await chat(prompt, false)).trim() || aiName() + ' ничего не ответил, попробуйте ещё раз.'; }
   catch (e) { out.textContent = errText(e); }
@@ -1263,6 +1267,7 @@ $('restore').onchange = async () => {
     if (j.S) {
       for (const c of (j.S.cats || [])) if (c && c.id && !hasCat(c.id)) S.cats.push(c);
       for (const a of (j.S.accounts || [])) if (a && a.id && !accOf(a.id)) S.accounts.push(a);
+      for (const p of (j.S.planned || [])) if (p && p.id && !S.planned.some(q => q.id === p.id)) S.planned.push(p);
       if (!S.saved) Object.assign(S, j.S, {apiKey: S.apiKey, gKey: S.gKey, cats: S.cats, accounts: S.accounts});
     }
     const have = new Set(E.map(e => e.id)), hx = new Set(X.map(x => x.id)); let n = 0;
@@ -1290,10 +1295,109 @@ $('resetYes').onclick = async () => {
   });
 };
 
+/* ---------- live exchange rates: refreshed on open, at most every 3 hours ---------- */
+const upperKeys = o => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k.toUpperCase(), v]));
+const RATE_SRC = [
+  ['open.er-api.com', 'https://open.er-api.com/v6/latest/USD', j => j.result === 'success' && j.rates],
+  ['currency-api', 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json', j => upperKeys(j.usd)],
+  ['currency-api', 'https://latest.currency-api.pages.dev/v1/currencies/usd.json', j => upperKeys(j.usd)]
+];
+let ratesBusy = false;
+async function updateRates(manual) {
+  if (ratesBusy) return;
+  if (!navigator.onLine) { if (manual) toast('Нет интернета, курсы прежние'); return; }
+  if (!manual && Date.now() - (S.ratesAt || 0) < 3 * 3600e3) return;
+  ratesBusy = true; if (manual) $('ratesBtn').disabled = true;
+  let ok = false;
+  for (const [name, url, pick] of RATE_SRC) {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 10000);
+    try {
+      const r = await fetch(url, {cache: 'no-store', signal: ctl.signal});
+      const rt = r.ok ? pick(await r.json()) : null;
+      if (!rt || !(rt.LKR > 0 && rt.RUB > 0 && rt.AED > 0 && rt.EUR > 0)) continue;
+      const rd = (v, k) => Math.round(v * k) / k;
+      Object.assign(S, {usdLKR: rd(rt.LKR, 100), usdRUB: rd(rt.RUB, 100), usdAED: rd(rt.AED, 1e4), eurUSD: rd(1 / rt.EUR, 1e4), ratesAt: Date.now(), ratesSrc: name});
+      ok = true; break;
+    } catch (e) {} finally { clearTimeout(tm); }
+  }
+  ratesBusy = false; $('ratesBtn').disabled = false;
+  if (ok) { persist(); fillRates(); render(); }
+  if (manual) toast(ok ? 'Курсы обновлены' : 'Не удалось обновить курсы, остались прежние');
+}
+function fillRates() {
+  const f = document.activeElement;
+  for (const [id, v] of [['sLKR', S.usdLKR], ['sRUB', S.usdRUB], ['sAED', S.usdAED], ['sEUR', S.eurUSD]]) if (f !== $(id)) $(id).value = v;
+  $('rateAt').textContent = S.ratesAt ? 'Обновлено ' + shortF.format(new Date(S.ratesAt)) + ', ' + timeF.format(new Date(S.ratesAt)) + ' · ' + S.ratesSrc + '. Курсы обновляются сами при открытии приложения.' : 'Курсы ещё не загружались из интернета.';
+}
+function marketLine() {
+  $('xMarket').textContent = 'Курс сегодня' + (S.ratesAt ? ' (' + shortF.format(new Date(S.ratesAt)) + ')' : '') + ': 1 USD = ' + nf2.format(S.usdLKR) + ' Rs · ' + nf2.format(S.usdRUB) + ' ₽ · ' + nf2.format(S.usdAED) + ' AED';
+}
+$('ratesBtn').onclick = () => updateRates(true);
+
+/* ---------- plan: costs known in advance, kept apart from real spending ---------- */
+const planTotal = p => (+p.amount || 0) * (+p.qty || 1);
+const planSum = () => S.planned.reduce((t, p) => t + conv(planTotal(p), p.cur), 0);
+let plEdit = null;
+function plMsg(t, err) { $('plMsg').textContent = t; $('plMsg').className = 'msg' + (err ? ' err' : ''); }
+function plCalc() {
+  const a = num($('plAmt').value), q = num($('plQty').value) || 1, c = $('plCur').value;
+  $('plCalc').textContent = a > 0 ? (q !== 1 ? nf2.format(q) + ' × ' + fmtCur(a, c) + ' = ' : 'Итого ') + fmtCur(a * q, c) + (c !== view() ? ' ≈ ' + money(conv(a * q, c)) : '') : '';
+}
+for (const id of ['plAmt', 'plQty', 'plCur']) $(id).addEventListener('input', plCalc);
+function plClear() {
+  plEdit = null; for (const id of ['plNote', 'plAmt', 'plQty']) $(id).value = '';
+  $('plAddH').textContent = 'Добавить в план'; $('plSave').textContent = 'Добавить в план'; $('plCancel').hidden = true; plMsg(''); plCalc();
+}
+$('plCancel').onclick = plClear;
+$('plSave').onclick = () => {
+  const a = num($('plAmt').value), q = $('plQty').value.trim() ? num($('plQty').value) : 1, cat = $('plCat').value;
+  if (!(a > 0)) { plMsg('Укажите цену.', true); $('plAmt').focus(); return; }
+  if (!(q > 0)) { plMsg('«Сколько раз» должно быть больше нуля.', true); return; }
+  const p = {id: plEdit || uid(), note: $('plNote').value.trim().slice(0, 80) || catOf(cat).name, amount: a, qty: q, cur: $('plCur').value, cat};
+  const i = S.planned.findIndex(x => x.id === p.id);
+  if (i >= 0) S.planned[i] = p; else S.planned.push(p);
+  S.plCur = p.cur; S.plCat = p.cat;
+  const edited = i >= 0; plClear(); persist(); render(); toast(edited ? 'План изменён' : 'Добавлено в план');
+};
+function renderPlan() {
+  const st = ST, days = st.total, ppl = Math.max(1, S.people), sum = planSum(), free = S.budget - sum;
+  const t = (label, val, sub, cls) => '<div class="tile' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + '</span><b>' + esc(val) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>';
+  $('plTiles').innerHTML = t('Бюджет', money(S.budget), days + ' ' + plural(days, 'день', 'дня', 'дней') + ', ' + ppl + ' ' + plural(ppl, 'человек', 'человека', 'человек')) +
+    t('Запланировано', money(sum), Math.round(sum / S.budget * 100) + '% бюджета') +
+    t('Остаётся на остальное', money(free), free < 0 ? 'план больше бюджета' : 'еда, транспорт, мелочи', free < 0 ? 'warn' : 'good') +
+    t('На остальное в день', money(free / days), money(free / days / ppl) + ' на человека', free < 0 ? 'warn' : '');
+  const f = document.activeElement;
+  if (f !== $('plCur')) $('plCur').innerHTML = curOpts($('plCur').value || S.plCur || 'USD');
+  if (f !== $('plCat')) { const v = $('plCat').value || S.plCat || 'stay'; $('plCat').innerHTML = opts(S.cats.map(c => [c.id, c.name]), hasCat(v) ? v : 'stay'); }
+  const byPlan = {};
+  for (const p of S.planned) byPlan[p.cat] = (byPlan[p.cat] || 0) + conv(planTotal(p), p.cur);
+  const rows = S.cats.filter(c => byPlan[c.id]).map(c => [c, byPlan[c.id], st.byCat[c.id] || 0]);
+  $('plCats').innerHTML = rows.length ? rows.map(([c, pv, fv]) => '<div class="cat"><span>' + esc(c.name) + '</span><i><b style="width:' + Math.min(100, fv / pv * 100) + '%;background:' + (fv > pv ? 'var(--bad)' : esc(c.color)) + '"></b></i><span class="num">' + esc(money(fv)) + ' <small>из ' + esc(money(pv)) + '</small></span></div>').join('') +
+    '<p class="hint">Полоса — сколько уже потрачено по категории из запланированного.</p>' : '<p class="empty">Появится, когда добавите что-нибудь в план.</p>';
+  const items = [...S.planned].sort((a, b) => S.cats.findIndex(c => c.id === a.cat) - S.cats.findIndex(c => c.id === b.cat));
+  $('plList').innerHTML = items.length ? items.map(p => {
+    const c = catOf(p.cat), tot = planTotal(p);
+    return '<div class="it"><span class="dot" style="background:' + esc(c.color) + '"></span><button class="what" data-pedit="' + esc(p.id) + '"><b>' + esc(p.note) + '</b><small>' + esc(c.name + (p.qty !== 1 ? ' · ' + nf2.format(p.qty) + ' × ' + fmtCur(p.amount, p.cur) : '')) + '</small></button><span class="amt num">' + esc(fmtCur(tot, p.cur)) + (p.cur !== view() ? '<small>≈ ' + esc(money(conv(tot, p.cur))) + '</small>' : '') + '</span><button class="x" data-pdel="' + esc(p.id) + '" aria-label="Удалить из плана">×</button>' +
+      (askDel === 'p:' + p.id ? '<div class="confirm"><span>Убрать из плана?</span><button class="btn" data-pyes="' + esc(p.id) + '">Убрать</button><button class="btn" data-pno="1">Нет</button></div>' : '') + '</div>';
+  }).join('') : '<p class="empty">Пока пусто. Добавьте жильё, сёрфинг, экскурсии — всё, что знаете заранее.</p>';
+}
+$('plList').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.pdel) { askDel = 'p:' + b.dataset.pdel; renderPlan(); return; }
+  if (b.dataset.pno) { askDel = null; renderPlan(); return; }
+  if (b.dataset.pyes) { const gone = S.planned.find(p => p.id === b.dataset.pyes); S.planned = S.planned.filter(p => p.id !== b.dataset.pyes); askDel = null; persist(); render(); toast('Убрано из плана', () => { if (gone) S.planned.push(gone); }); return; }
+  if (b.dataset.pedit) {
+    const p = S.planned.find(x => x.id === b.dataset.pedit); if (!p) return;
+    plEdit = p.id; $('plNote').value = p.note; $('plAmt').value = p.amount; $('plQty').value = p.qty !== 1 ? p.qty : ''; $('plCur').value = p.cur; $('plCat').value = p.cat;
+    $('plAddH').textContent = 'Изменить план'; $('plSave').textContent = 'Сохранить'; $('plCancel').hidden = false; plMsg(''); plCalc();
+    $('plAddH').scrollIntoView({behavior: 'smooth'});
+  }
+});
+
 /* ---------- render all ---------- */
 function render() {
   recalcRate(); renderHero(); fillPlan(); renderTiles(); renderAccSw(); renderCats(); renderList();
-  fillXSelects(); renderX(); renderAccounts(); renderCatEdit();
+  fillXSelects(); renderX(); renderAccounts(); renderCatEdit(); renderPlan(); marketLine();
   $('rateHint').textContent = R.lkr ? 'Рупии сейчас считаются по вашим обменам: 1 USD ≈ ' + nf.format(R.lkr) + ' LKR. Курс выше нужен, пока обменов нет.' : 'Как только запишете обмен в рупии, траты в рупиях будут пересчитываться по вашему реальному курсу.';
 }
 
@@ -1311,7 +1415,7 @@ function render() {
   $('welcome').hidden = !!aiKey();
   if (!S.saved) pMsg('Укажите бюджет, сколько человек и даты — ниже сразу посчитается, сколько выходит в день.');
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  processQueue();
+  processQueue(); updateRates();
 })();
 setInterval(() => { if (ST && ST.t !== today()) render(); }, 60000);
 
