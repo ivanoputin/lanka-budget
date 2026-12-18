@@ -727,7 +727,7 @@ function localParse(text, date) {
 async function oa(path, init) {
   let r;
   try { r = await fetch('https://api.openai.com/v1/' + path, {...init, headers: {Authorization: 'Bearer ' + S.apiKey, ...(init.headers || {})}}); }
-  catch (e) { throw {code: 'offline'}; }
+  catch (e) { throw {code: 'offline', message: e && e.message}; }
   if (!r.ok) {
     let m = '';
     try { const j = await r.json(); m = (j.error && j.error.message) || ''; } catch (e) {}
@@ -787,14 +787,14 @@ const errText = (e, g = isG()) => e.code === 'auth' ? 'Ключ ' + (g ? 'Gemini
   e.code === 'region' ? 'Gemini не работает из этой страны. Включите VPN или попробуйте уже на Шри-Ланке.' :
   e.code === 'limit' ? (g ? 'Gemini: бесплатный лимит на сейчас исчерпан. Подождите минуту; если не помогло, лимит дневной — до завтра.' :
     'OpenAI отказал по лимиту' + (/quota|billing/i.test(e.message || '') ? ': на счёте API нет денег.' : '. Попробуйте через минуту.')) :
-  e.code === 'offline' ? 'Нет связи с ' + (g ? 'Google' : 'OpenAI') + '.' : (g ? 'Gemini' : 'OpenAI') + ' вернул ошибку' + (e.message ? ': ' + e.message : '.');
+  e.code === 'offline' ? 'Нет связи с ' + (g ? 'Google' : 'OpenAI') + (e.message ? ' (' + e.message + ')' : '') + '. Найти причину: «Настройки» → «Проверить связь».' : (g ? 'Gemini' : 'OpenAI') + ' вернул ошибку' + (e.message ? ': ' + e.message : '.');
 
 /* ---------- Gemini ---------- */
 const GURL = 'https://generativelanguage.googleapis.com/v1beta/';
 async function gem(path, init, key) {
   let r;
   try { r = await fetch(GURL + path, {...init, headers: {'x-goog-api-key': key || S.gKey, ...(init.headers || {})}}); }
-  catch (e) { throw {code: 'offline'}; }
+  catch (e) { throw {code: 'offline', message: e && e.message}; }
   if (!r.ok) {
     let m = '';
     try { const j = await r.json(); m = (j.error && j.error.message) || ''; } catch (e) {}
@@ -1124,6 +1124,72 @@ $('cmdCancel').onclick = () => { $('cmdOut').hidden = true; cmdMsg(''); };
 $('cmdCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(cmdDev); cmdMsg('Просьба скопирована: отправьте её разработчику.'); }
   catch (e) { cmdMsg(cmdDev); }
+};
+
+/* ---------- connection check: where exactly the phone loses Gemini ---------- */
+async function probe(url, init = {}, ms = 10000) {
+  const ctl = new AbortController(), t0 = performance.now(), tm = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, {...init, signal: ctl.signal, cache: 'no-store'});
+    let body = '';
+    if (r.type !== 'opaque') { try { body = await r.text(); } catch (e) {} }
+    return {ok: true, status: r.type === 'opaque' ? 0 : r.status, body, ms: Math.round(performance.now() - t0)};
+  } catch (e) {
+    return {ok: false, err: e.name === 'AbortError' ? 'нет ответа за ' + ms / 1000 + ' с' : e.name + ': ' + e.message, ms: Math.round(performance.now() - t0)};
+  } finally { clearTimeout(tm); }
+}
+const gErr = body => { try { const j = JSON.parse(body); return j.error ? ((j.error.status || '') + ' ' + (j.error.message || '')).trim() : ''; } catch (e) { return String(body || '').slice(0, 160); } };
+$('netTest').onclick = async () => {
+  const key = $('sGKey').value.trim() || S.gKey, model = ($('sGModel').value.trim() || S.gModel).replace(/^models\//, '');
+  const out = $('netOut'), lines = [];
+  let verdict = '';
+  const show = () => { out.hidden = false; out.textContent = lines.join('\n') + (verdict ? '\n\nВывод: ' + verdict : ''); };
+  const step = async (name, url, init) => {
+    lines.push(name + ': проверяю…'); show();
+    const r = await probe(url, init);
+    lines[lines.length - 1] = name + ': ' + (r.ok ? 'есть ответ' + (r.status ? ' ' + r.status : '') : 'НЕТ — ' + r.err) + ' (' + r.ms + ' мс)';
+    show(); return r;
+  };
+  const note = t => { lines[lines.length - 1] += ' → ' + t; show(); };
+  $('netTest').disabled = true; $('netCopy').hidden = true;
+  lines.push('Время: ' + new Date().toLocaleString('ru-RU'),
+    'Интернет по мнению телефона: ' + (navigator.onLine ? 'есть' : 'нет'),
+    'Открыто: ' + (matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'с иконки' : 'в браузере'),
+    'Ключ Gemini: ' + (key ? 'вставлен, ' + key.length + ' символов, начало ' + key.slice(0, 4) : 'не вставлен'), 'Модель: ' + model,
+    'Браузер: ' + navigator.userAgent, '');
+  const site = await step('1. Сайт приложения', './manifest.webmanifest');
+  const geo = await step('2. Страна по IP (ipinfo.io)', 'https://ipinfo.io/json');
+  let country = '';
+  if (geo.ok) { try { const j = JSON.parse(geo.body); country = j.country || ''; note((country || '?') + (j.org ? ', ' + j.org : '')); } catch (e) {} }
+  const g = await step('3. google.com', 'https://www.google.com/generate_204', {mode: 'no-cors'});
+  const gn = await step('4. Адрес Gemini API', GURL + 'models', {mode: 'no-cors'});
+  const gc = await step('5. Gemini API из приложения', GURL + 'models?pageSize=1', key ? {headers: {'x-goog-api-key': key}} : {});
+  const e5 = gc.ok ? gErr(gc.body) : '';
+  if (gc.ok) note(gc.status === 200 ? 'ключ принят' : e5);
+  let gg = null, e6 = '';
+  if (key && gc.ok && gc.status === 200) {
+    gg = await step('6. Запрос к модели', GURL + 'models/' + encodeURIComponent(model) + ':generateContent',
+      {method: 'POST', headers: {'x-goog-api-key': key, 'Content-Type': 'application/json'}, body: JSON.stringify({contents: [{parts: [{text: 'Ответь одним словом: ок'}]}]})});
+    if (gg.ok) { e6 = gg.status === 200 ? '' : gErr(gg.body); note(gg.status === 200 ? 'модель ответила' : e6); }
+  }
+  await step('7. OpenAI API', 'https://api.openai.com/v1/models', {mode: 'no-cors'});
+  const loc = /location|country|region/i.test(e5 + ' ' + e6);
+  verdict = !site.ok ? 'интернета нет совсем (не открылся даже сайт приложения).' :
+    !g.ok && !gn.ok ? 'Google целиком недоступен из этой сети' + (country ? ' (выход через ' + country + ')' : '') + '. Включите VPN или смените в нём сервер и проверьте снова.' :
+    !gn.ok ? 'google.com открывается, а адрес Gemini API в этой сети закрыт. Включите VPN или смените в нём сервер.' :
+    !gc.ok ? 'адрес Gemini доступен, но запрос из приложения обрывается (' + gc.err + '). Похоже на блокировщик рекламы, «Частный узел iCloud» или фильтр VPN. Пришлите этот отчёт.' :
+    loc ? 'Google не обслуживает страну, из которой идёт запрос' + (country ? ' (' + country + ')' : '') + '. Нужен VPN другой страны.' :
+    !key ? 'связь с Gemini есть, осталось вставить ключ.' :
+    gc.status !== 200 ? 'связь есть, но Google не принял ключ: ' + e5 :
+    gg && gg.ok && gg.status === 200 ? 'всё работает.' :
+    gg && gg.ok && gg.status === 404 ? 'модель «' + model + '» не найдена. Сотрите поле «Модель» и нажмите «Проверить ключ».' :
+    gg && gg.ok && gg.status === 429 ? 'связь и ключ в порядке, но у модели исчерпан или нулевой бесплатный лимит: ' + e6 :
+    'ключ принят, но модель не ответила: ' + (gg ? (gg.ok ? e6 : gg.err) : '?');
+  show(); $('netTest').disabled = false; $('netCopy').hidden = false;
+};
+$('netCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('netOut').textContent); toast('Отчёт скопирован'); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('netOut')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Выделил отчёт: нажмите «Скопировать»'); }
 };
 
 /* ---------- export / import / reset ---------- */

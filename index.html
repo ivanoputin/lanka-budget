@@ -187,6 +187,7 @@ textarea{resize:vertical;line-height:1.45}
 .acts3{display:grid;grid-template-columns:minmax(0,1fr) 6.2em minmax(0,.8fr);gap:8px}
 .plan li{margin:2px 0}
 #ai,#cmdReply{white-space:pre-wrap;margin:0;font-size:15px;line-height:1.55}
+#netOut{white-space:pre-wrap;margin:0;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .danger{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 76px);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;font-weight:700;font-size:14px;max-width:calc(100% - 32px);z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .toast button{background:transparent;border:0;color:var(--acc);font-weight:800;min-height:40px;padding:0 10px}
@@ -328,6 +329,8 @@ textarea{resize:vertical;line-height:1.45}
   <p class="hint">Ключ хранится только в этом телефоне и уходит только выбранной нейросети.</p>
   <div class="row"><button class="btn primary" id="saveSet">Сохранить</button><button class="btn" id="testKey">Проверить ключ</button></div>
   <p class="msg" id="setMsg" aria-live="polite"></p>
+  <div class="row"><button class="btn" id="netTest">Проверить связь</button><button class="btn" id="netCopy" hidden>Скопировать отчёт</button></div>
+  <pre class="note" id="netOut" hidden aria-live="polite"></pre>
  </section>
 
  <section class="card" data-tab="set" aria-labelledby="ceH">
