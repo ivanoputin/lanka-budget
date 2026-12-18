@@ -792,10 +792,12 @@ const errText = (e, g = isG()) => e.code === 'auth' ? 'Ключ ' + (g ? 'Gemini
 
 /* ---------- Gemini ---------- */
 const GURL = 'https://generativelanguage.googleapis.com/v1beta/';
-async function gem(path, init, key) {
+async function gem(path, init, key, ms = 30000) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms);
   let r;
-  try { r = await fetch(GURL + path, {...init, headers: {'x-goog-api-key': key || S.gKey, ...(init.headers || {})}}); }
-  catch (e) { throw {code: 'offline', message: e && e.message}; }
+  try { r = await fetch(GURL + path, {...init, signal: ctl.signal, headers: {'x-goog-api-key': key || S.gKey, ...(init.headers || {})}}); }
+  catch (e) { throw e && e.name === 'AbortError' ? {code: 'busy', timeout: true, message: 'нет ответа за ' + ms / 1000 + ' с'} : {code: 'offline', message: e && e.message}; }
+  finally { clearTimeout(tm); }
   if (!r.ok) {
     let m = '';
     try { const j = await r.json(); m = (j.error && j.error.message) || ''; } catch (e) {}
@@ -820,18 +822,18 @@ const toParts = c => typeof c === 'string' ? [{text: c}] : c.map(p => p.type ===
 /* Overloaded (5xx), rate-limited or vanished model: wait and retry once, then go down the list of other flash models */
 async function gemChat(content, json) {
   const body = JSON.stringify({contents: [{role: 'user', parts: toParts(content)}], ...(json ? {generationConfig: {responseMimeType: 'application/json'}} : {})});
-  const tried = new Set();
+  const tried = new Set(), ms = body.length > 150000 ? 120000 : 45000;
   let model = S.gModel, alts = null, last = null;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const txt = await gemCall(model, body);
-      if (model !== S.gModel) toast(S.gModel + ' перегружена, ответила ' + model);
+      const txt = await gemCall(model, body, ms);
+      if (model !== S.gModel) { toast('Модель ' + S.gModel + ' не ответила, перешёл на ' + model); S.gModel = model; persist(); $('sGModel').value = model; }
       return txt;
     } catch (e) {
       last = e;
       const busy = e.code === 'busy' || e.code === 'offline', gone = e.code === 'api' && e.status === 404;
       if (!busy && !gone && e.code !== 'limit') throw e;
-      if (busy && attempt === 0) { await new Promise(r => setTimeout(r, 2500)); continue; }
+      if (busy && !e.timeout && attempt === 0) { await new Promise(r => setTimeout(r, 2500)); continue; }
       tried.add(model);
       if (!alts) { try { alts = rankFlash(await gemModels()); } catch (x) { throw e; } }
       const next = alts.find(n => !tried.has(n));
@@ -842,8 +844,8 @@ async function gemChat(content, json) {
   }
   throw last;
 }
-async function gemCall(model, body) {
-  const j = await gem('models/' + encodeURIComponent(model) + ':generateContent', {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
+async function gemCall(model, body, ms) {
+  const j = await gem('models/' + encodeURIComponent(model) + ':generateContent', {method: 'POST', headers: {'Content-Type': 'application/json'}, body}, null, ms);
   const c = j.candidates && j.candidates[0];
   if (!c || !c.content) throw {code: 'api', message: j.promptFeedback && j.promptFeedback.blockReason ? 'запрос отклонён фильтром' : 'пустой ответ'};
   return (c.content.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
@@ -1162,14 +1164,14 @@ $('netTest').onclick = async () => {
   const out = $('netOut'), lines = [];
   let verdict = '';
   const show = () => { out.hidden = false; out.textContent = lines.join('\n') + (verdict ? '\n\nВывод: ' + verdict : ''); };
-  const step = async (name, url, init) => {
+  const step = async (name, url, init, ms) => {
     lines.push(name + ': проверяю…'); show();
-    const r = await probe(url, init);
+    const r = await probe(url, init, ms);
     lines[lines.length - 1] = name + ': ' + (r.ok ? 'есть ответ' + (r.status ? ' ' + r.status : '') : 'НЕТ — ' + r.err) + ' (' + r.ms + ' мс)';
     show(); return r;
   };
   const note = t => { lines[lines.length - 1] += ' → ' + t; show(); };
-  $('netTest').disabled = true; $('netCopy').hidden = true;
+  $('netTest').disabled = true; $('netCopy').hidden = true; $('netUse').hidden = true;
   lines.push('Время: ' + new Date().toLocaleString('ru-RU'),
     'Интернет по мнению телефона: ' + (navigator.onLine ? 'есть' : 'нет'),
     'Открыто: ' + (matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'с иконки' : 'в браузере'),
@@ -1185,11 +1187,21 @@ $('netTest').onclick = async () => {
   const gc = await step('5. Gemini API из приложения', GURL + 'models?pageSize=1', key ? {headers: {'x-goog-api-key': key}} : {});
   const e5 = gc.ok ? gErr(gc.body) : '';
   if (gc.ok) note(gc.status === 200 ? 'ключ принят' : e5);
-  let gg = null, e6 = '';
+  let gg = null, e6 = '', good = '';
+  const ask = (name, m, ms) => step(name, GURL + 'models/' + encodeURIComponent(m) + ':generateContent',
+    {method: 'POST', headers: {'x-goog-api-key': key, 'Content-Type': 'application/json'}, body: JSON.stringify({contents: [{parts: [{text: 'Ответь одним словом: ок'}]}]})}, ms);
   if (key && gc.ok && gc.status === 200) {
-    gg = await step('6. Запрос к модели', GURL + 'models/' + encodeURIComponent(model) + ':generateContent',
-      {method: 'POST', headers: {'x-goog-api-key': key, 'Content-Type': 'application/json'}, body: JSON.stringify({contents: [{parts: [{text: 'Ответь одним словом: ок'}]}]})});
-    if (gg.ok) { e6 = gg.status === 200 ? '' : gErr(gg.body); note(gg.status === 200 ? 'модель ответила' : e6); }
+    gg = await ask('6. Модель ' + model, model, 30000);
+    if (gg.ok) { e6 = gg.status === 200 ? '' : gErr(gg.body); note(gg.status === 200 ? 'ответила' : e6); }
+    if (!(gg.ok && gg.status === 200)) {
+      let alts = [];
+      try { alts = rankFlash(await gemModels(key)).filter(n => n !== model).slice(0, 3); } catch (e) {}
+      for (const m of alts) {
+        const r = await ask('   запасная ' + m, m, 20000);
+        if (r.ok && r.status === 200) { note('ответила'); good = m; break; }
+        if (r.ok) note(gErr(r.body));
+      }
+    }
   }
   await step('7. OpenAI API', 'https://api.openai.com/v1/models', {mode: 'no-cors'});
   const loc = /location|country|region/i.test(e5 + ' ' + e6);
@@ -1201,11 +1213,17 @@ $('netTest').onclick = async () => {
     !key ? 'связь с Gemini есть, осталось вставить ключ.' :
     gc.status !== 200 ? 'связь есть, но Google не принял ключ: ' + e5 :
     gg && gg.ok && gg.status === 200 ? 'всё работает.' :
+    good ? 'связь и ключ в порядке, но модель «' + model + '» сейчас не отвечает' + (gg && !gg.ok ? ' (' + gg.err + ')' : '') + ', а «' + good + '» отвечает. Нажмите «Использовать ' + good + '».' :
     gg && gg.ok && gg.status === 404 ? 'модель «' + model + '» не найдена. Сотрите поле «Модель» и нажмите «Проверить ключ».' :
     gg && gg.ok && gg.status >= 500 ? 'связь и ключ в порядке, просто модель «' + model + '» сейчас перегружена у Google. Приложение само повторит запрос и попробует другие модели.' :
     gg && gg.ok && gg.status === 429 ? 'связь и ключ в порядке, но у модели исчерпан или нулевой бесплатный лимит: ' + e6 :
     'ключ принят, но модель не ответила: ' + (gg ? (gg.ok ? e6 : gg.err) : '?');
   show(); $('netTest').disabled = false; $('netCopy').hidden = false;
+  if (good) { $('netUse').textContent = 'Использовать ' + good; $('netUse').dataset.m = good; $('netUse').hidden = false; }
+};
+$('netUse').onclick = () => {
+  const m = $('netUse').dataset.m; if (!m) return;
+  S.gModel = m; $('sGModel').value = m; persist(); $('netUse').hidden = true; toast('Теперь Gemini работает через ' + m); processQueue();
 };
 $('netCopy').onclick = async () => {
   try { await navigator.clipboard.writeText($('netOut').textContent); toast('Отчёт скопирован'); }
